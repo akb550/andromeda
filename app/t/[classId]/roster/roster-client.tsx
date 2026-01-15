@@ -1,0 +1,186 @@
+'use client'
+
+import { useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
+import { Copy, Check } from 'lucide-react'
+
+interface User {
+  id: string
+  name: string
+  email: string
+}
+
+interface Membership {
+  id: string
+  user: User
+}
+
+interface Class {
+  id: string
+  name: string
+  joinCode: string
+  memberships: Membership[]
+}
+
+export function RosterClient({ class_ }: { class_: Class }) {
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchResults, setSearchResults] = useState<User[]>([])
+  const [loading, setLoading] = useState(false)
+  const [showSearchDialog, setShowSearchDialog] = useState(false)
+  const [copied, setCopied] = useState(false)
+
+  const students = class_.memberships
+    .map((m) => m.user)
+
+  const handleSearch = async () => {
+    if (!searchQuery.trim()) return
+
+    setLoading(true)
+    try {
+      const res = await fetch(`/api/users/search?q=${encodeURIComponent(searchQuery)}`)
+      const data = await res.json()
+
+      // Filter out students already in class
+      const existingIds = new Set(class_.memberships.map((m) => m.user.id))
+      setSearchResults(data.users.filter((u: User) => !existingIds.has(u.id)))
+    } catch (err) {
+      console.error('Search error:', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleAddStudent = async (userId: string) => {
+    try {
+      const res = await fetch('/api/classes/add-student', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          classId: class_.id,
+          userId,
+        }),
+      })
+
+      if (res.ok) {
+        window.location.reload()
+      }
+    } catch (err) {
+      console.error('Add student error:', err)
+    }
+  }
+
+  const handleCopyJoinCode = () => {
+    navigator.clipboard.writeText(class_.joinCode)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  return (
+    <main className="mx-auto max-w-7xl px-4 py-8">
+      <div className="mb-8 flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">{class_.name} - Roster</h1>
+        </div>
+        <div className="flex gap-2">
+          <Button onClick={handleCopyJoinCode} variant="outline">
+            {copied ? (
+              <>
+                <Check className="mr-2 h-4 w-4" />
+                Copied!
+              </>
+            ) : (
+              <>
+                <Copy className="mr-2 h-4 w-4" />
+                Copy Join Code: {class_.joinCode}
+              </>
+            )}
+          </Button>
+          <Dialog open={showSearchDialog} onOpenChange={setShowSearchDialog}>
+            <DialogTrigger asChild>
+              <Button>Add Student</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Add Student</DialogTitle>
+                <DialogDescription>
+                  Search for a student by name or email
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4">
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="Search by name or email"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                  />
+                  <Button onClick={handleSearch} disabled={loading}>
+                    {loading ? 'Searching...' : 'Search'}
+                  </Button>
+                </div>
+                {searchResults.length > 0 && (
+                  <div className="max-h-64 space-y-2 overflow-y-auto">
+                    {searchResults.map((user) => (
+                      <div
+                        key={user.id}
+                        className="flex items-center justify-between rounded border p-2"
+                      >
+                        <div>
+                          <div className="font-medium">{user.name}</div>
+                          <div className="text-sm text-gray-600">{user.email}</div>
+                        </div>
+                        <Button
+                          size="sm"
+                          onClick={() => handleAddStudent(user.id)}
+                        >
+                          Add
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Students ({students.length})</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {students.length === 0 ? (
+            <p className="text-center text-gray-600">No students enrolled yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {students.map((student) => (
+                <div
+                  key={student.id}
+                  className="flex items-center justify-between rounded border p-3"
+                >
+                  <div>
+                    <div className="font-medium">{student.name}</div>
+                    <div className="text-sm text-gray-600">{student.email}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </main>
+  )
+}
+

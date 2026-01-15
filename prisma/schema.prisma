@@ -1,0 +1,316 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @db.Uuid // Supabase auth.users.id (UUID)
+  name      String
+  email     String   @unique
+  role      String   // STUDENT or TEACHER
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  classes          Class[]
+  classMemberships ClassMembership[]
+  attempts         Attempt[]
+  personalizedSets PersonalizedSet[]
+  teacherMessages  TeacherMessage[]
+  focusConcepts    FocusConcept[]
+  spacedRepetitionItems SpacedRepetitionItem[]
+}
+
+model Class {
+  id               String    @id @default(cuid())
+  name             String
+  period           String?
+  subject          String
+  teacherId        String    @db.Uuid
+  joinCode         String    @unique
+  joinCodeExpiresAt DateTime
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  // Relations
+  teacher            User                @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  memberships        ClassMembership[]
+  assignments        Assignment[]
+  personalizedSets   PersonalizedSet[]
+  lessonTags         LessonTag[]
+  teacherMessages    TeacherMessage[]
+  aiOfficeHoursSettings AIOfficeHoursSettings?
+  personalizationSettings ClassPersonalizationSettings?
+  focusConcepts      FocusConcept[]
+  spacedRepetitionItems SpacedRepetitionItem[]
+
+  @@index([teacherId])
+  @@index([joinCode])
+}
+
+model ClassMembership {
+  id          String    @id @default(cuid())
+  classId     String
+  userId      String    @db.Uuid
+  roleInClass String    @default("STUDENT") // STUDENT or TEACHER
+  createdAt   DateTime  @default(now())
+
+  // Relations
+  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([classId, userId])
+  @@index([classId])
+  @@index([userId])
+}
+
+model Skill {
+  id          String   @id @default(cuid())
+  subject     String
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+
+  // Relations
+  assignmentSkills        AssignmentSkill[]
+  questions               Question[]
+  personalizedSetItems    PersonalizedSetItem[]
+  focusConcepts           FocusConcept[]
+  spacedRepetitionItems    SpacedRepetitionItem[]
+
+  @@unique([subject, name])
+  @@index([subject])
+}
+
+model Assignment {
+  id              String    @id @default(cuid())
+  classId         String
+  title           String
+  dueAt           DateTime?
+  status          String    @default("DRAFT") // DRAFT, LOCKED, or PUBLISHED
+  feedbackPolicy  String    @default("PRACTICE") // PRACTICE or GRADE
+  calculatorAllowed Boolean  @default(false)
+  lessonTagId     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  class              Class             @relation(fields: [classId], references: [id], onDelete: Cascade)
+  assignmentSkills   AssignmentSkill[]
+  questions          Question[]
+  attempts           Attempt[]
+  lessonTag          LessonTag?        @relation(fields: [lessonTagId], references: [id], onDelete: SetNull)
+
+  @@index([classId])
+  @@index([status])
+  @@index([lessonTagId])
+}
+
+model AssignmentSkill {
+  id           String @id @default(cuid())
+  assignmentId String
+  skillId      String
+
+  // Relations
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  skill      Skill      @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, skillId])
+  @@index([assignmentId])
+  @@index([skillId])
+}
+
+model Question {
+  id         String   @id @default(cuid())
+  assignmentId String
+  type       String   // MCQ, NUMERIC, or SHORT
+  prompt     String
+  choices    String?  // JSON array for MCQ
+  answerKey  String   // JSON
+  skillId    String
+  difficulty Int      // 1-5
+  createdAt  DateTime @default(now())
+
+  // Relations
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  skill      Skill      @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  attempts   Attempt[]
+  spacedRepetitionItems SpacedRepetitionItem[]
+
+  @@index([assignmentId])
+  @@index([skillId])
+}
+
+model Attempt {
+  id           String   @id @default(cuid())
+  questionId   String
+  userId       String   @db.Uuid
+  assignmentId String
+  submittedAt  DateTime @default(now())
+  response     String   // JSON
+  isCorrect    Boolean
+  mistakeType  String?  // Category of mistake if incorrect
+
+  // Relations
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+
+  @@index([questionId])
+  @@index([userId])
+  @@index([assignmentId])
+  @@index([userId, assignmentId])
+  @@index([mistakeType])
+}
+
+model PersonalizedSet {
+  id               String  @id @default(cuid())
+  classId          String
+  userId           String  @db.Uuid
+  createdAt        DateTime @default(now())
+  requirementType  String  // QUESTIONS or MINUTES
+  requirementValue Int
+  status           String  @default("OPEN") // OPEN or DONE
+
+  // Relations
+  class  Class                 @relation(fields: [classId], references: [id], onDelete: Cascade)
+  user   User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items  PersonalizedSetItem[]
+
+  @@index([classId])
+  @@index([userId])
+  @@index([userId, status])
+}
+
+model PersonalizedSetItem {
+  id             String   @id @default(cuid())
+  setId          String
+  skillId        String
+  questionPrompt String
+  answerKey      String   // JSON
+  difficulty     Int      // 1-5
+  createdAt      DateTime @default(now())
+
+  // Relations
+  personalizedSet PersonalizedSet @relation(fields: [setId], references: [id], onDelete: Cascade)
+  skill            Skill           @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@index([setId])
+  @@index([skillId])
+}
+
+model LessonTag {
+  id          String   @id @default(cuid())
+  classId     String
+  name        String
+  unit        String?
+  description String?
+  createdAt   DateTime @default(now())
+
+  // Relations
+  class       Class        @relation(fields: [classId], references: [id], onDelete: Cascade)
+  assignments Assignment[]
+
+  @@index([classId])
+}
+
+model TeacherMessage {
+  id        String   @id @default(cuid())
+  classId   String
+  teacherId String   @db.Uuid
+  content   String
+  createdAt DateTime @default(now())
+
+  // Relations
+  class  Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+  teacher User  @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@index([classId])
+  @@index([teacherId])
+}
+
+model AIOfficeHoursSettings {
+  id                    String   @id @default(cuid())
+  classId               String    @unique
+  enabled               Boolean   @default(true)
+  allowedHoursStart     Int?      // 0-23
+  allowedHoursEnd       Int?      // 0-23
+  disableDuringHomework Boolean   @default(true)
+  conceptOnlyMode       Boolean   @default(true)
+  classGuidance         String?   // JSON or text
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  // Relations
+  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@index([classId])
+}
+
+model ClassPersonalizationSettings {
+  id                    String   @id @default(cuid())
+  classId               String    @unique
+  requirementType       String    @default("QUESTIONS") // QUESTIONS or MINUTES
+  requirementValue      Int       @default(15)
+  minDifficulty         Int       @default(1)
+  maxDifficulty         Int       @default(5)
+  allowPrerequisites    Boolean   @default(false)
+  enableSpacedRepetition Boolean  @default(true)
+  completionCountsAsGrade Boolean @default(false)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  // Relations
+  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@index([classId])
+}
+
+model FocusConcept {
+  id        String   @id @default(cuid())
+  userId    String   @db.Uuid
+  classId   String
+  skillId   String
+  priority  Int      @default(1) // 1-3, higher is more important
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, classId, skillId])
+  @@index([userId, classId])
+  @@index([skillId])
+}
+
+model SpacedRepetitionItem {
+  id           String   @id @default(cuid())
+  userId       String   @db.Uuid
+  classId      String
+  questionId   String
+  skillId      String
+  nextReviewAt DateTime
+  interval    Int      @default(1) // days
+  easeFactor  Float    @default(2.5)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  class   Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  skill   Skill    @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@index([userId, classId])
+  @@index([nextReviewAt])
+  @@index([questionId])
+}

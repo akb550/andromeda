@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Test Login</title>
+</head>
+<body>
+  <h1>Test Login Form</h1>
+  <form id="loginForm">
+    <input type="email" id="email" placeholder="Email" value="teacher@example.com" required>
+    <input type="password" id="password" placeholder="Password" value="password123" required>
+    <button type="submit">Login</button>
+  </form>
+  <div id="result"></div>
+  
+  <script>
+    console.log('Test page loaded!')
+    
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault()
+      console.log('Form submitted!')
+      
+      const email = document.getElementById('email').value
+      const password = document.getElementById('password').value
+      
+      try {
+        console.log('Making request...')
+        const res = await fetch('http://localhost:3000/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+          credentials: 'include',
+        })
+        
+        console.log('Response status:', res.status)
+        const data = await res.json()
+        console.log('Response:', data)
+        
+        if (data.success) {
+          document.getElementById('result').innerHTML = 'SUCCESS! Redirecting...'
+          window.location.href = 'http://localhost:3000/classes'
+        } else {
+          document.getElementById('result').innerHTML = 'Error: ' + (data.error || 'Unknown')
+        }
+      } catch (err) {
+        console.error('Error:', err)
+        document.getElementById('result').innerHTML = 'Error: ' + err.message
+      }
+    })
+  </script>
+</body>
+</html>
+
