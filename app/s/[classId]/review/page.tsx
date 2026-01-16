@@ -1,9 +1,11 @@
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/session'
 import { prisma } from '@/lib/db'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { getDueReviewItems, getReviewStatistics } from '@/lib/spaced-repetition'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
+import { ClassSelector } from '@/app/s/[classId]/dashboard/class-selector'
 
 export default async function ReviewPage({
   params,
@@ -13,90 +15,230 @@ export default async function ReviewPage({
   const session = await getSession()
   if (!session) redirect('/login')
 
-  // Get all assignments with incorrect attempts
-  const assignments = await prisma.assignment.findMany({
+  // Get all user's classes for selector
+  const allClasses = await prisma.class.findMany({
     where: {
-      classId: params.classId,
-      status: { in: ['LOCKED', 'PUBLISHED'] },
-    },
-    include: {
-      questions: {
-        include: {
-          attempts: {
-            where: {
-              userId: session.id,
-              isCorrect: false,
-            },
-            orderBy: {
-              submittedAt: 'desc',
-            },
-            take: 1,
-          },
-        },
+      memberships: {
+        some: { userId: session.id },
       },
     },
+    select: { id: true, name: true, subject: true, period: true },
+    orderBy: { name: 'asc' },
   })
 
-  const assignmentsWithMistakes = assignments.filter(
-    (a) => a.questions.some((q) => q.attempts.length > 0)
-  )
+  if (allClasses.length === 0) redirect('/classes')
+
+  if (params.classId === 'all') {
+    const items = await getDueReviewItems(session.id)
+    const stats = await getReviewStatistics(session.id)
+
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-8">
+        <div className="mb-6 flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold">Spaced Repetition Review</h1>
+            <p className="mt-2 text-gray-600">
+              Review items to strengthen your memory and retention
+            </p>
+          </div>
+          <ClassSelector
+            classes={allClasses}
+            currentClassId="all"
+            currentClassName="All Classes"
+            showAllClassesOption={true}
+            pageType="review"
+          />
+        </div>
+
+        {/* Statistics */}
+        <div className="mb-8 grid gap-4 md:grid-cols-3">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Due for Review</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold">{stats.due}</div>
+              <p className="text-sm text-gray-600 mt-2">Items ready to review now</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Upcoming</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold">{stats.upcoming}</div>
+              <p className="text-sm text-gray-600 mt-2">Due in next 3 days</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Total Items</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold">{stats.total}</div>
+              <p className="text-sm text-gray-600 mt-2">In your review schedule</p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Review Items */}
+        {items.length > 0 ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Items Due for Review</CardTitle>
+              <CardDescription>
+                Complete these reviews to strengthen your memory
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                {items.map((item) => {
+                  const class_ = allClasses.find((c) => c.id === item.classId)
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between rounded-lg border p-4"
+                    >
+                      <div>
+                        <h3 className="font-semibold">{item.skill.name}</h3>
+                        <p className="text-sm text-gray-600 mt-1">
+                          {class_?.name || 'Unknown Class'}
+                        </p>
+                        <p className="text-sm text-gray-500 mt-1">
+                          {item.question.prompt.substring(0, 100)}...
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm text-gray-600">
+                          Due: {new Date(item.nextReviewAt).toLocaleDateString()}
+                        </p>
+                        <Link href={`/s/${item.classId}/review/${item.id}`}>
+                          <Button className="mt-2" size="sm">
+                            Review Now
+                          </Button>
+                        </Link>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card>
+            <CardContent className="py-12 text-center">
+              <p className="text-gray-600">
+                No items due for review right now. Keep completing assignments to build your review schedule!
+              </p>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    )
+  }
+
+  // Single class view
+  const class_ = allClasses.find((c) => c.id === params.classId)
+  if (!class_) redirect('/s/all/review')
+
+  const items = await getDueReviewItems(session.id, params.classId)
+  const stats = await getReviewStatistics(session.id, params.classId)
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold">Review Mistakes</h1>
-        <p className="text-gray-600">Review questions you answered incorrectly</p>
+    <div className="mx-auto max-w-7xl px-4 py-8">
+      <div className="mb-6 flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">Spaced Repetition Review - {class_.name}</h1>
+          <p className="mt-2 text-gray-600">
+            Review items to strengthen your memory and retention
+          </p>
+        </div>
+        <ClassSelector
+          classes={allClasses}
+          currentClassId={params.classId}
+          currentClassName={class_.name}
+          showAllClassesOption={true}
+          pageType="review"
+        />
       </div>
 
-      {assignmentsWithMistakes.length === 0 ? (
+      {/* Statistics */}
+      <div className="mb-8 grid gap-4 md:grid-cols-3">
         <Card>
-          <CardContent className="py-12 text-center">
-            <p className="text-gray-600">No mistakes to review. Great job!</p>
+          <CardHeader>
+            <CardTitle className="text-lg">Due for Review</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold">{stats.due}</div>
+            <p className="text-sm text-gray-600 mt-2">Items ready to review now</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Upcoming</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold">{stats.upcoming}</div>
+            <p className="text-sm text-gray-600 mt-2">Due in next 3 days</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Total Items</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold">{stats.total}</div>
+            <p className="text-sm text-gray-600 mt-2">In your review schedule</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Review Items */}
+      {items.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Items Due for Review</CardTitle>
+            <CardDescription>
+              Complete these reviews to strengthen your memory
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {items.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between rounded-lg border p-4"
+                >
+                  <div>
+                    <h3 className="font-semibold">{item.skill.name}</h3>
+                    <p className="text-sm text-gray-500 mt-1">
+                      {item.question.prompt.substring(0, 100)}...
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm text-gray-600">
+                      Due: {new Date(item.nextReviewAt).toLocaleDateString()}
+                    </p>
+                    <Link href={`/s/${params.classId}/review/${item.id}`}>
+                      <Button className="mt-2" size="sm">
+                        Review Now
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-4">
-          {assignmentsWithMistakes.map((assignment) => {
-            const incorrectQuestions = assignment.questions.filter(
-              (q) => q.attempts.length > 0
-            )
-
-            return (
-              <Card key={assignment.id}>
-                <CardHeader>
-                  <CardTitle>{assignment.title}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="mb-4 text-sm text-gray-600">
-                    {incorrectQuestions.length} question(s) with mistakes
-                  </p>
-                  <div className="space-y-2">
-                    {incorrectQuestions.map((question) => {
-                      const attempt = question.attempts[0]
-                      const response = JSON.parse(attempt.response)
-
-                      return (
-                        <div key={question.id} className="rounded border p-4">
-                          <div className="mb-2 font-medium">{question.prompt}</div>
-                          <div className="text-sm text-red-600">
-                            Your answer: {response.value}
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                  <div className="mt-4">
-                    <Link href={`/s/${params.classId}/assignments/${assignment.id}`}>
-                      <Button variant="outline">Retry Assignment</Button>
-                    </Link>
-                  </div>
-                </CardContent>
-              </Card>
-            )
-          })}
-        </div>
+        <Card>
+          <CardContent className="py-12 text-center">
+            <p className="text-gray-600">
+              No items due for review right now. Keep completing assignments to build your review schedule!
+            </p>
+          </CardContent>
+        </Card>
       )}
-    </main>
+    </div>
   )
 }
-

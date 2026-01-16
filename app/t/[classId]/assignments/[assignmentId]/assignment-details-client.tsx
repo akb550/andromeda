@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import Link from 'next/link'
 
 interface Question {
   id: string
@@ -132,6 +133,20 @@ export function AssignmentDetailsClient({
               </div>
             ))}
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Export Button */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Export Data</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Link href={`/api/assignments/${assignment.id}/export`}>
+            <Button variant="outline" className="w-full md:w-auto">
+              Download CSV Report
+            </Button>
+          </Link>
         </CardContent>
       </Card>
     </div>

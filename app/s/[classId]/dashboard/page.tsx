@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { ClassSelector } from './class-selector'
 import { Calendar } from '@/components/calendar'
+import { getReviewStatistics } from '@/lib/spaced-repetition'
+import { AlertCircle } from 'lucide-react'
 
 export default async function StudentDashboardPage({
   params,
@@ -133,6 +135,14 @@ export default async function StudentDashboardPage({
 
   const practiceSet = class_.personalizedSets[0]
 
+  // Get review statistics
+  let stats = { due: 0, upcoming: 0, total: 0 }
+  try {
+    stats = await getReviewStatistics(session.id, params.classId)
+  } catch (error) {
+    // Spaced repetition might not be fully set up
+  }
+
   // Get focus concepts
   let focusConcepts: any[] = []
   try {
@@ -174,9 +184,15 @@ export default async function StudentDashboardPage({
           showAllClassesOption={true}
         />
         {missingWork.length > 0 && (
-          <div className="bg-red-600 text-white px-4 py-2 rounded-lg shadow-md">
-            <div className="text-sm font-medium">
-              Missing Work: {missingWork.length} {missingWork.length === 1 ? 'assignment' : 'assignments'} past due
+          <div className="flex-shrink-0 bg-red-600 text-white px-6 py-3 rounded-lg shadow-lg border-2 border-red-700">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-5 w-5" />
+              <div>
+                <div className="font-semibold">Missing Work</div>
+                <div className="text-sm opacity-90">
+                  {missingWork.length} {missingWork.length === 1 ? 'assignment' : 'assignments'} past due
+                </div>
+              </div>
             </div>
           </div>
         )}
@@ -258,7 +274,12 @@ export default async function StudentDashboardPage({
           {focusConcepts.length > 0 && (
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-lg">Focus Concepts</CardTitle>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-lg">Focus Concepts</CardTitle>
+                  <Link href={`/s/${params.classId}/focus-concepts`}>
+                    <Button variant="ghost" size="sm">View All</Button>
+                  </Link>
+                </div>
               </CardHeader>
               <CardContent>
                 <ul className="space-y-2">

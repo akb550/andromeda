@@ -22,7 +22,7 @@ interface ClassSelectorProps {
   currentClassId: string
   currentClassName: string
   showAllClassesOption?: boolean
-  pageType?: 'dashboard' | 'assignments' | 'study' | 'profile'
+  pageType?: 'dashboard' | 'assignments' | 'study' | 'profile' | 'skills' | 'missing-work' | 'practice-history' | 'review'
 }
 
 export function ClassSelector({ classes, currentClassId, currentClassName, showAllClassesOption = false, pageType = 'dashboard' }: ClassSelectorProps) {
@@ -32,6 +32,12 @@ export function ClassSelector({ classes, currentClassId, currentClassName, showA
     if (value === 'all-classes') {
       if (pageType === 'assignments') {
         router.push('/s/all/assignments')
+      } else if (pageType === 'skills') {
+        router.push('/s/all/skills')
+      } else if (pageType === 'practice-history') {
+        router.push('/s/all/practice/history')
+      } else if (pageType === 'review') {
+        router.push('/s/all/review')
       } else {
         router.push('/s/all/dashboard')
       }
@@ -42,6 +48,12 @@ export function ClassSelector({ classes, currentClassId, currentClassName, showA
         router.push(`/s/${value}/study`)
       } else if (pageType === 'profile') {
         router.push(`/s/${value}/profile`)
+      } else if (pageType === 'skills') {
+        router.push(`/s/${value}/skills`)
+      } else if (pageType === 'practice-history') {
+        router.push(`/s/${value}/practice/history`)
+      } else if (pageType === 'review') {
+        router.push(`/s/${value}/review`)
       } else {
         router.push(`/s/${value}/dashboard`)
       }

@@ -1,5 +1,4 @@
 import { PrismaClient } from '@prisma/client'
-import bcrypt from 'bcryptjs'
 import { generateJoinCode, getJoinCodeExpiration } from '../lib/utils'
 
 const prisma = new PrismaClient()
@@ -68,108 +67,91 @@ async function main() {
   console.log(`Created ${skills.length} skills`)
 
   // Create users
-  const passwordHash = await bcrypt.hash('password123', 10)
+  // Note: Users are managed by Supabase Auth, so we can't create them directly here
+  // This seed file assumes users already exist in Supabase Auth
+  // To seed, you would need to create users via Supabase Auth first, then reference their IDs
+  // For now, we'll skip user creation and just seed skills/classes if users exist
+  
+  // Users must be created via Supabase Auth API or UI first
+  // This seed is primarily for skills, classes, and assignments
+  // const teacher = null // Would need to get from Supabase Auth
+  // const students: any[] = [] // Would need to get from Supabase Auth
+  
+  // Skip user-dependent seeding since users are managed by Supabase Auth
+  // Users must be created via Supabase Auth API or UI first
+  // To seed classes/assignments, you would need to get user IDs from Supabase Auth
+  console.log('Skipping user-dependent seeding. Create users via Supabase Auth first.')
+  console.log('Seeded skills only. Classes and assignments require existing users.')
+  
+  // Uncomment and modify below if you have teacher/student IDs from Supabase Auth:
+  /*
+  if (teacher && students.length > 0) {
+    console.log(`Using existing users: ${1 + students.length} total`)
 
-  const teacher = await prisma.user.create({
-    data: {
-      name: 'Dr. Smith',
-      email: 'teacher@example.com',
-      passwordHash,
-      role: 'TEACHER',
-    },
-  })
-
-  const students = await Promise.all([
-    prisma.user.create({
+    // Create class
+    const class1 = await prisma.class.create({
       data: {
-        name: 'Alice Johnson',
-        email: 'alice@example.com',
-        passwordHash,
-        role: 'STUDENT',
+        name: 'Algebra I',
+        period: 'Period 1',
+        subject: 'Mathematics',
+        teacherId: teacher.id,
+        joinCode: generateJoinCode(),
+        joinCodeExpiresAt: getJoinCodeExpiration(),
       },
-    }),
-    prisma.user.create({
+    })
+
+    // Add teacher to class
+    await prisma.classMembership.create({
       data: {
-        name: 'Bob Williams',
-        email: 'bob@example.com',
-        passwordHash,
-        role: 'STUDENT',
+        classId: class1.id,
+        userId: teacher.id,
+        roleInClass: 'TEACHER',
       },
-    }),
-    prisma.user.create({
-      data: {
-        name: 'Charlie Brown',
-        email: 'charlie@example.com',
-        passwordHash,
-        role: 'STUDENT',
-      },
-    }),
-  ])
+    })
 
-  console.log(`Created ${1 + students.length} users`)
-
-  // Create class
-  const class1 = await prisma.class.create({
-    data: {
-      name: 'Algebra I',
-      period: 'Period 1',
-      subject: 'Mathematics',
-      teacherId: teacher.id,
-      joinCode: generateJoinCode(),
-      joinCodeExpiresAt: getJoinCodeExpiration(),
-    },
-  })
-
-  // Add teacher to class
-  await prisma.classMembership.create({
-    data: {
-      classId: class1.id,
-      userId: teacher.id,
-      roleInClass: 'TEACHER',
-    },
-  })
-
-  // Add students to class
-  await Promise.all(
-    students.map((student) =>
-      prisma.classMembership.create({
-        data: {
-          classId: class1.id,
-          userId: student.id,
-          roleInClass: 'STUDENT',
-        },
-      })
+    // Add students to class
+    await Promise.all(
+      students.map((student) =>
+        prisma.classMembership.create({
+          data: {
+            classId: class1.id,
+            userId: student.id,
+            roleInClass: 'STUDENT',
+          },
+        })
+      )
     )
-  )
 
-  console.log(`Created class: ${class1.name}`)
-  console.log(`Join code: ${class1.joinCode}`)
+    console.log(`Created class: ${class1.name}`)
+    console.log(`Join code: ${class1.joinCode}`)
 
-  // Create an assignment
-  const assignment = await prisma.assignment.create({
-    data: {
-      classId: class1.id,
-      title: 'Chapter 5 Review',
-      dueAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days from now
-      status: 'DRAFT',
-    },
-  })
-
-  // Link skills to assignment
-  await Promise.all([
-    prisma.assignmentSkill.create({
+    // Create an assignment
+    const assignment = await prisma.assignment.create({
       data: {
-        assignmentId: assignment.id,
-        skillId: skills[0].id, // Distributing
+        classId: class1.id,
+        title: 'Chapter 5 Review',
+        dueAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days from now
+        status: 'DRAFT',
       },
-    }),
-    prisma.assignmentSkill.create({
-      data: {
-        assignmentId: assignment.id,
-        skillId: skills[1].id, // Solving 2-Step
-      },
-    }),
-  ])
+    })
+
+    // Link skills to assignment
+    await Promise.all([
+      prisma.assignmentSkill.create({
+        data: {
+          assignmentId: assignment.id,
+          skillId: skills[0].id, // Distributing
+        },
+      }),
+      prisma.assignmentSkill.create({
+        data: {
+          assignmentId: assignment.id,
+          skillId: skills[1].id, // Solving 2-Step
+        },
+      }),
+    ])
+  }
+  */
 
   console.log('Seeding complete!')
 }

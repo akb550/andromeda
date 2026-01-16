@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useMemo } from 'react'
 import { cn } from '@/lib/utils'
-import { LayoutDashboard, FileText, BookOpen, User } from 'lucide-react'
+import { LayoutDashboard, FileText, BookOpen, User, BarChart3, Target, RotateCcw, History } from 'lucide-react'
 
 interface SidebarNavProps {
   classId: string | 'all'
@@ -29,9 +29,24 @@ export function SidebarNav({ classId, role }: SidebarNavProps) {
           icon: FileText,
         },
         {
+          name: 'Skills',
+          href: `${base}/skills`,
+          icon: Target,
+        },
+        {
+          name: 'Review',
+          href: `${base}/review`,
+          icon: RotateCcw,
+        },
+        {
           name: 'Study',
           href: `${base}/study`,
           icon: BookOpen,
+        },
+        {
+          name: 'Practice History',
+          href: `${base}/practice/history`,
+          icon: History,
         },
         {
           name: 'Profile',
@@ -45,6 +60,11 @@ export function SidebarNav({ classId, role }: SidebarNavProps) {
           name: 'Dashboard',
           href: `/t/${classId}/dashboard`,
           icon: LayoutDashboard,
+        },
+        {
+          name: 'Insights',
+          href: `/t/${classId}/insights`,
+          icon: BarChart3,
         },
         {
           name: 'My Classes',
