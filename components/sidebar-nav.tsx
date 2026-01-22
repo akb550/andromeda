@@ -4,7 +4,16 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useMemo } from 'react'
 import { cn } from '@/lib/utils'
-import { LayoutDashboard, FileText, BookOpen, User, BarChart3, Target, RotateCcw, History } from 'lucide-react'
+import {
+  LayoutDashboard,
+  FileText,
+  BookOpen,
+  User,
+  BarChart3,
+  Target,
+  RotateCcw,
+  History,
+} from 'lucide-react'
 
 interface SidebarNavProps {
   classId: string | 'all'
@@ -14,10 +23,10 @@ interface SidebarNavProps {
 export function SidebarNav({ classId, role }: SidebarNavProps) {
   const pathname = usePathname()
 
-  const tabs = useMemo(() => {
+  const { base, mainTabs } = useMemo(() => {
     if (role === 'STUDENT') {
       const base = classId === 'all' ? '/s/all' : `/s/${classId}`
-      return [
+      const mainTabs = [
         {
           name: 'Dashboard',
           href: `${base}/dashboard`,
@@ -54,59 +63,84 @@ export function SidebarNav({ classId, role }: SidebarNavProps) {
           icon: User,
         },
       ]
+      return { base, mainTabs }
     } else {
-      return [
+      const base = `/t/${classId}`
+      const mainTabs = [
         {
           name: 'Dashboard',
-          href: `/t/${classId}/dashboard`,
+          href: `${base}/dashboard`,
           icon: LayoutDashboard,
         },
         {
           name: 'Insights',
-          href: `/t/${classId}/insights`,
+          href: `${base}/insights`,
           icon: BarChart3,
         },
         {
           name: 'My Classes',
-          href: `/t/${classId}/classes`,
+          href: `${base}/classes`,
           icon: BookOpen,
         },
         {
           name: 'Profile',
-          href: `/t/${classId}/profile`,
+          href: `${base}/profile`,
           icon: User,
         },
       ]
+      return { base, mainTabs }
     }
   }, [classId, role])
 
+  const isActiveForHref = (href: string) => {
+    if (!pathname) return false
+    if (pathname === href) return true
+    if (pathname.startsWith(href + '/')) return true
+
+    // Special-case: landing on class root should still highlight Dashboard.
+    if (href.includes('/dashboard')) {
+      if (role === 'STUDENT') {
+        if (classId === 'all' && pathname === '/s/all') return true
+        if (classId !== 'all' && pathname === `/s/${classId}`) return true
+      } else {
+        if (pathname === `/t/${classId}`) return true
+      }
+    }
+    return false
+  }
+
   return (
-    <div className="flex h-full w-64 flex-shrink-0 flex-col border-r bg-white">
-      <nav className="flex flex-col gap-1 p-4 flex-1">
-        {tabs.map((tab) => {
-          const Icon = tab.icon
-          const isActive = pathname?.startsWith(tab.href) || 
-            (tab.href.includes('/dashboard') && (pathname === `/s/${classId}` || pathname === `/t/${classId}` || (classId === 'all' && pathname === '/s/all')))
-          
-          return (
-            <Link
-              key={tab.href}
-              href={tab.href}
-              prefetch={true}
-              className={cn(
-                'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium cursor-pointer select-none',
-                isActive
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-gray-700 hover:bg-gray-100 active:bg-gray-200'
-              )}
-              style={{ transition: 'none' }}
-            >
-              <Icon className="h-5 w-5 flex-shrink-0" />
-              <span>{tab.name}</span>
-            </Link>
-          )
-        })}
-      </nav>
-    </div>
+    <aside className="w-[220px] shrink-0 border-r border-[#e6e4e1] bg-[#eeece9] text-stone-600 transition-colors">
+      <div className="flex h-full flex-col px-3 py-5">
+        <nav className="flex-1 space-y-1">
+          {mainTabs.map((tab) => {
+            const Icon = tab.icon
+            const active = isActiveForHref(tab.href)
+            return (
+              <Link
+                key={tab.href}
+                href={tab.href}
+                className={cn(
+                  'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
+                  active
+                    ? 'bg-white text-stone-900 shadow-sm'
+                    : 'text-stone-500 hover:bg-stone-200/50 hover:text-stone-900'
+                )}
+              >
+                <Icon
+                  className={cn(
+                    'h-5 w-5 transition-colors',
+                    active
+                      ? 'text-stone-900'
+                      : 'text-stone-400 group-hover:text-stone-900'
+                  )}
+                />
+                <span className="truncate">{tab.name}</span>
+              </Link>
+            )
+          })}
+        </nav>
+      </div>
+    </aside>
   )
 }

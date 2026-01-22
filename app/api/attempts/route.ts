@@ -3,7 +3,6 @@ import { getSession } from '@/lib/session'
 import { prisma } from '@/lib/db'
 import { diagnoseMistake } from '@/lib/error-diagnosis'
 import { updateSpacedRepetitionItem, initializeSpacedRepetitionForAssignment } from '@/lib/spaced-repetition'
-import { updateFocusConcepts } from '@/lib/personalization-engine'
 
 function checkAnswer(response: string, answerKey: string): boolean {
   try {
@@ -166,7 +165,6 @@ export async function POST(request: NextRequest) {
       )
 
       // If assignment is complete, initialize spaced repetition for all questions
-      // and update focus concepts
       if (allCompleted) {
         try {
           await initializeSpacedRepetitionForAssignment(
@@ -174,11 +172,8 @@ export async function POST(request: NextRequest) {
             assignment.classId,
             assignmentId
           )
-          
-          // Update focus concepts based on performance
-          await updateFocusConcepts(session.id, assignment.classId)
         } catch (error) {
-          console.error('Error initializing spaced repetition or updating focus concepts:', error)
+          console.error('Error initializing spaced repetition:', error)
           // Don't fail the request
         }
       }

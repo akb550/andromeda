@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSession } from '@/lib/session'
-import { generatePersonalizedSet, updateFocusConcepts } from '@/lib/personalization-engine'
+import { generatePersonalizedSet } from '@/lib/personalization-engine'
 
 /**
  * POST /api/personalized-sets/generate-enhanced
@@ -21,9 +21,6 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       )
     }
-
-    // Update focus concepts first
-    await updateFocusConcepts(session.id, classId)
 
     // Generate personalized set
     const result = await generatePersonalizedSet(session.id, classId, config || {})

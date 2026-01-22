@@ -250,4 +250,86 @@ export async function getAssignmentCompletionRate(
   }
 }
 
+/**
+ * Get skill mastery over time (last 7 days, daily)
+ */
+export async function getSkillMasteryOverTime(
+  userId: string,
+  classId?: string
+): Promise<number[]> {
+  const values: number[] = []
+  const now = new Date()
+  
+  for (let i = 6; i >= 0; i--) {
+    const endDate = new Date(now)
+    endDate.setDate(endDate.getDate() - i)
+    endDate.setHours(23, 59, 59, 999)
+    const startDate = new Date(endDate)
+    startDate.setHours(0, 0, 0, 0)
+    
+    const attempts = await prisma.attempt.findMany({
+      where: {
+        userId,
+        submittedAt: {
+          gte: startDate,
+          lte: endDate,
+        },
+        ...(classId && { assignment: { classId } }),
+      },
+    })
+    
+    const correct = attempts.filter((a) => a.isCorrect).length
+    const accuracy = attempts.length > 0 ? correct / attempts.length : 0
+    values.push(accuracy)
+  }
+  
+  return values
+}
+
+/**
+ * Get practice frequency (last 7 days, daily question count)
+ */
+export async function getPracticeFrequency(
+  userId: string,
+  classId?: string
+): Promise<number[]> {
+  const values: number[] = []
+  const now = new Date()
+  
+  for (let i = 6; i >= 0; i--) {
+    const endDate = new Date(now)
+    endDate.setDate(endDate.getDate() - i)
+    endDate.setHours(23, 59, 59, 999)
+    const startDate = new Date(endDate)
+    startDate.setHours(0, 0, 0, 0)
+    
+    const count = await prisma.attempt.count({
+      where: {
+        userId,
+        submittedAt: {
+          gte: startDate,
+          lte: endDate,
+        },
+        ...(classId && { assignment: { classId } }),
+      },
+    })
+    
+    values.push(count)
+  }
+  
+  return values
+}
+
+/**
+ * Get improvement rate (weekly accuracy change)
+ */
+export async function getImprovementRate(
+  userId: string,
+  weeks: number = 4,
+  classId?: string
+): Promise<number[]> {
+  const trend = await getPerformanceTrend(userId, weeks, classId)
+  return trend.map((t) => t.accuracy)
+}
+
 

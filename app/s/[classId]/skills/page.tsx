@@ -54,10 +54,11 @@ export default async function SkillsPage({
               : 0
 
             return (
-              <Card key={skill.skillId}>
-                <CardHeader>
-                  <CardTitle className="text-lg">{skill.skillName}</CardTitle>
-                </CardHeader>
+              <Card key={skill.skillId} className="cursor-pointer hover:shadow-md transition-shadow">
+                <Link href={`/s/${params.classId}/skills/${skill.skillId}`}>
+                  <CardHeader>
+                    <CardTitle className="text-lg">{skill.skillName}</CardTitle>
+                  </CardHeader>
                 <CardContent>
                   <div className="mb-4">
                     <div className="mb-2 flex items-center justify-between">
@@ -115,6 +116,7 @@ export default async function SkillsPage({
                     )}
                   </div>
                 </CardContent>
+                </Link>
               </Card>
             )
           })}
@@ -174,7 +176,8 @@ export default async function SkillsPage({
             : 0
 
           return (
-            <Card key={skill.skillId}>
+            <Link key={skill.skillId} href={`/s/${params.classId}/skills/${skill.skillId}`}>
+            <Card className="cursor-pointer hover:shadow-md transition-shadow">
               <CardHeader>
                 <CardTitle className="text-lg">{skill.skillName}</CardTitle>
               </CardHeader>
@@ -236,6 +239,7 @@ export default async function SkillsPage({
                 </div>
               </CardContent>
             </Card>
+            </Link>
           )
         })}
       </div>

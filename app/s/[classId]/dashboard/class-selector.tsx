@@ -22,7 +22,7 @@ interface ClassSelectorProps {
   currentClassId: string
   currentClassName: string
   showAllClassesOption?: boolean
-  pageType?: 'dashboard' | 'assignments' | 'study' | 'profile' | 'skills' | 'missing-work' | 'practice-history' | 'review'
+  pageType?: 'dashboard' | 'assignments' | 'study' | 'profile' | 'skills' | 'missing-work' | 'practice-history' | 'review' | 'teaching-assistant'
 }
 
 export function ClassSelector({ classes, currentClassId, currentClassName, showAllClassesOption = false, pageType = 'dashboard' }: ClassSelectorProps) {
@@ -38,6 +38,8 @@ export function ClassSelector({ classes, currentClassId, currentClassName, showA
         router.push('/s/all/practice/history')
       } else if (pageType === 'review') {
         router.push('/s/all/review')
+      } else if (pageType === 'teaching-assistant') {
+        router.push('/s/all/teaching-assistant')
       } else {
         router.push('/s/all/dashboard')
       }
@@ -54,6 +56,8 @@ export function ClassSelector({ classes, currentClassId, currentClassName, showA
         router.push(`/s/${value}/practice/history`)
       } else if (pageType === 'review') {
         router.push(`/s/${value}/review`)
+      } else if (pageType === 'teaching-assistant') {
+        router.push(`/s/${value}/teaching-assistant`)
       } else {
         router.push(`/s/${value}/dashboard`)
       }
@@ -69,7 +73,7 @@ export function ClassSelector({ classes, currentClassId, currentClassName, showA
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-[300px]">
-        {showAllClassesOption && (
+        {showAllClassesOption && pageType !== 'teaching-assistant' && (
           <DropdownMenuItem
             onClick={() => handleClassSelect('all-classes')}
             className={currentClassId === 'all' ? 'bg-accent' : ''}

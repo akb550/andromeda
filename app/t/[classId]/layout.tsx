@@ -29,11 +29,11 @@ export default async function TeacherLayout({
   }
 
   return (
-    <div className="h-screen bg-gray-50 flex flex-col overflow-hidden">
+    <div className="h-screen bg-background flex flex-col overflow-hidden">
       <Nav user={session} currentClassId={params.classId} />
       <div className="flex flex-1 overflow-hidden min-h-0">
         <SidebarNav classId={params.classId} role="TEACHER" />
-        <main className="flex-1 overflow-y-auto bg-gray-50 min-w-0">
+        <main className="flex-1 overflow-y-auto bg-background min-w-0">
           {children}
         </main>
       </div>

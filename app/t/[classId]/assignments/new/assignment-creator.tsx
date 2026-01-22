@@ -180,7 +180,7 @@ export function AssignmentCreator({
             {skillSelections.map((selection, index) => {
               const skill = skills.find((s) => s.id === selection.skillId)
               return (
-                <div key={index} className="flex gap-4 rounded border p-4">
+                <div key={index} className="flex gap-4 rounded-xl border p-4">
                   <div className="flex-1 space-y-2">
                     <div className="space-y-2">
                       <Label>Skill</Label>
@@ -258,7 +258,7 @@ export function AssignmentCreator({
             <CardContent>
               <div className="space-y-4 max-h-96 overflow-y-auto">
                 {previewQuestions.map((q, idx) => (
-                  <div key={idx} className="rounded border p-4">
+                  <div key={idx} className="rounded-xl border p-4">
                     <div className="mb-2 text-sm font-medium">
                       Question {idx + 1}
                     </div>

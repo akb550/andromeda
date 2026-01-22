@@ -37,7 +37,7 @@ export default async function AllClassesReviewPage() {
       <div className="mb-8 grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Due for Review</CardTitle>
+            <CardTitle className="text-lg">Recommended for Review</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold">{stats.due}</div>
@@ -68,9 +68,9 @@ export default async function AllClassesReviewPage() {
       {items.length > 0 ? (
         <Card>
           <CardHeader>
-            <CardTitle>Items Due for Review</CardTitle>
+            <CardTitle>Items Recommended for Review</CardTitle>
             <CardDescription>
-              Complete these reviews to strengthen your memory
+              Review these items to strengthen your memory and improve retention.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -91,16 +91,13 @@ export default async function AllClassesReviewPage() {
                         {item.question.prompt.substring(0, 100)}...
                       </p>
                     </div>
-                    <div className="text-right">
-                      <p className="text-sm text-gray-600">
-                        Due: {new Date(item.nextReviewAt).toLocaleDateString()}
-                      </p>
-                      <Link href={`/s/${item.classId}/review/${item.id}`}>
-                        <Button className="mt-2" size="sm">
-                          Review Now
-                        </Button>
-                      </Link>
-                    </div>
+                      <div className="text-right">
+                        <Link href={`/s/${item.classId}/review/${item.id}`}>
+                          <Button size="sm">
+                            Review Now
+                          </Button>
+                        </Link>
+                      </div>
                   </div>
                 )
               })}
@@ -111,11 +108,29 @@ export default async function AllClassesReviewPage() {
         <Card>
           <CardContent className="py-12 text-center">
             <p className="text-gray-600">
-              No items due for review right now. Keep completing assignments to build your review schedule!
+              No items recommended for review right now. Keep completing assignments to build your review schedule!
             </p>
           </CardContent>
         </Card>
       )}
+
+      <div className="mt-8">
+        <Card>
+          <CardHeader>
+            <CardTitle>Step-by-Step Tutorials</CardTitle>
+            <CardDescription>
+              Review concepts with guided walkthroughs before you retry
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Link href="/s/all/skills">
+              <Button variant="outline" className="w-full">
+                Browse Tutorials by Skill
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   )
 }

@@ -134,7 +134,7 @@ export function RosterClient({ class_ }: { class_: Class }) {
                     {searchResults.map((user) => (
                       <div
                         key={user.id}
-                        className="flex items-center justify-between rounded border p-2"
+                        className="flex items-center justify-between rounded-xl border p-2"
                       >
                         <div>
                           <div className="font-medium">{user.name}</div>
@@ -168,7 +168,7 @@ export function RosterClient({ class_ }: { class_: Class }) {
               {students.map((student) => (
                 <div
                   key={student.id}
-                  className="flex items-center justify-between rounded border p-3"
+                  className="flex items-center justify-between rounded-xl border p-3"
                 >
                   <div>
                     <div className="font-medium">{student.name}</div>

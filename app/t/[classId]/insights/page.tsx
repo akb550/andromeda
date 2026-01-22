@@ -264,7 +264,7 @@ export default async function TeacherInsightsPage({
             <div className="space-y-3">
               {skillDifficultyArray.length > 0 ? (
                 skillDifficultyArray.map((skill) => (
-                  <div key={skill.skillId} className="rounded border p-3">
+                  <div key={skill.skillId} className="rounded-xl border p-3">
                     <div className="mb-2 flex items-center justify-between">
                       <div>
                         <h4 className="font-medium">{skill.skillName}</h4>

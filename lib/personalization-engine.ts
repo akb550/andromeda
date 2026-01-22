@@ -1,6 +1,6 @@
 /**
  * Enhanced Personalization Engine
- * Generates personalized practice sets based on performance analytics, focus concepts, and spaced repetition
+ * Generates personalized practice sets based on performance analytics and spaced repetition
  */
 
 import { prisma } from './db'
@@ -12,7 +12,6 @@ export interface PersonalizationConfig {
   maxQuestionsPerSkill?: number
   difficultyAdjustment?: 'auto' | 'fixed'
   baseDifficulty?: number
-  prioritizeFocusConcepts?: boolean
   includeSpacedRepetition?: boolean
   masteryThreshold?: number
 }
@@ -22,7 +21,6 @@ const DEFAULT_CONFIG: Required<PersonalizationConfig> = {
   maxQuestionsPerSkill: 8,
   difficultyAdjustment: 'auto',
   baseDifficulty: 3,
-  prioritizeFocusConcepts: true,
   includeSpacedRepetition: true,
   masteryThreshold: 0.7,
 }
@@ -41,7 +39,7 @@ export async function generatePersonalizedSet(
     questionPrompt: string
     answerKey: string
     difficulty: number
-    source: 'weak-skill' | 'focus-concept' | 'spaced-repetition'
+    source: 'weak-skill' | 'spaced-repetition'
   }>
 }> {
   const finalConfig = { ...DEFAULT_CONFIG, ...config }
@@ -57,20 +55,6 @@ export async function generatePersonalizedSet(
 
   // Get weak skills
   const weakSkills = await getWeakSkills(userId, classId)
-
-  // Get focus concepts
-  const focusConcepts = await prisma.focusConcept.findMany({
-    where: {
-      userId,
-      classId,
-    },
-    include: {
-      skill: true,
-    },
-    orderBy: {
-      priority: 'desc',
-    },
-  })
 
   // Get spaced repetition items due for review
   let spacedRepetitionItems: Array<{
@@ -100,10 +84,10 @@ export async function generatePersonalizedSet(
     }))
   }
 
-  // Prioritize skills based on focus concepts and weak skills
+  // Prioritize skills based on weak skills
   const skillsToPractice = new Map<
     string,
-    { skill: any; priority: number; source: 'weak-skill' | 'focus-concept' | 'spaced-repetition'; difficulty: number }
+      { skill: any; priority: number; source: 'weak-skill' | 'spaced-repetition'; difficulty: number }
   >()
 
   // Add weak skills
@@ -124,39 +108,6 @@ export async function generatePersonalizedSet(
     }
   }
 
-  // Add focus concepts (higher priority if enabled)
-  if (finalConfig.prioritizeFocusConcepts) {
-    for (const concept of focusConcepts.slice(0, 5)) {
-      // Limit to top 5 focus concepts
-      const existing = skillsToPractice.get(concept.skillId)
-      let priority = concept.priority
-      let difficulty = finalConfig.baseDifficulty
-
-      if (existing) {
-        priority = concept.priority + existing.priority
-      }
-
-      // Calculate difficulty based on performance if auto-adjustment is enabled
-      if (finalConfig.difficultyAdjustment === 'auto') {
-        try {
-          const performance = await calculateSkillPerformance(userId, classId, concept.skillId)
-          const skillPerf = performance.find((p) => p.skillId === concept.skillId)
-          if (skillPerf) {
-            difficulty = calculateAdaptiveDifficulty(skillPerf.accuracy, finalConfig.baseDifficulty)
-          }
-        } catch (error) {
-          console.error('Error calculating skill performance for focus concept:', error)
-        }
-      }
-
-      skillsToPractice.set(concept.skillId, {
-        skill: concept.skill,
-        priority,
-        source: 'focus-concept',
-        difficulty,
-      })
-    }
-  }
 
   // Add spaced repetition items
   for (const item of spacedRepetitionItems) {
@@ -225,7 +176,7 @@ export async function generatePersonalizedSet(
     questionPrompt: string
     answerKey: string
     difficulty: number
-    source: 'weak-skill' | 'focus-concept' | 'spaced-repetition'
+    source: 'weak-skill' | 'spaced-repetition'
   }> = []
 
   for (const skillData of sortedSkills.slice(0, Math.ceil(totalQuestions / finalConfig.minQuestionsPerSkill))) {
@@ -326,46 +277,4 @@ function calculateAdaptiveDifficulty(
   return baseDifficulty
 }
 
-/**
- * Update focus concepts based on performance
- */
-export async function updateFocusConcepts(
-  userId: string,
-  classId: string
-): Promise<void> {
-  const weakSkills = await getWeakSkills(userId, classId)
-
-  // Remove old focus concepts
-  await prisma.focusConcept.deleteMany({
-    where: {
-      userId,
-      classId,
-    },
-  })
-
-  // Add new focus concepts based on weak skills
-  for (const weakSkill of weakSkills.slice(0, 10)) {
-    // Limit to top 10 weak skills
-    const priority = weakSkill.accuracy < 0.3 ? 3 : weakSkill.accuracy < 0.5 ? 2 : 1
-
-    await prisma.focusConcept.upsert({
-      where: {
-        userId_classId_skillId: {
-          userId,
-          classId,
-          skillId: weakSkill.skillId,
-        },
-      },
-      create: {
-        userId,
-        classId,
-        skillId: weakSkill.skillId,
-        priority,
-      },
-      update: {
-        priority,
-      },
-    })
-  }
-}
 

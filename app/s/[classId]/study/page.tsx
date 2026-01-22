@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { BookOpen, RefreshCw, MessageCircle } from 'lucide-react'
 import { ClassSelector } from '@/app/s/[classId]/dashboard/class-selector'
+import { AIAssistantButtonClient } from '@/app/s/[classId]/dashboard/ai-assistant-button-client'
+import { PracticeModeButton } from '@/components/practice-mode-button'
 
 export default async function StudyPage({
   params,
@@ -106,13 +108,20 @@ export default async function StudyPage({
           <h1 className="text-3xl font-bold">Study</h1>
           <p className="text-gray-600">Personalized practice, review, and help resources</p>
         </div>
-        <ClassSelector 
-          classes={allClasses} 
-          currentClassId={params.classId} 
-          currentClassName={class_.name}
-          showAllClassesOption={false}
-          pageType="study"
-        />
+        <div className="flex items-center gap-2">
+          <PracticeModeButton 
+            classes={allClasses} 
+            defaultClassId={params.classId}
+            defaultPracticeType="class"
+          />
+          <ClassSelector 
+            classes={allClasses} 
+            currentClassId={params.classId} 
+            currentClassName={class_.name}
+            showAllClassesOption={false}
+            pageType="study"
+          />
+        </div>
       </div>
 
       <div className="space-y-8">
@@ -210,19 +219,32 @@ export default async function StudyPage({
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Alert className="mb-4">
-                <AlertDescription>
-                  Teaching Assistant is currently being set up. This feature will be available soon.
-                </AlertDescription>
-              </Alert>
-              <Link href={`/s/${params.classId}/office-hours`}>
-                <Button className="w-full" disabled>
-                  Open Teaching Assistant
-                </Button>
-              </Link>
+              <AIAssistantButtonClient
+                classId={params.classId}
+              />
               <p className="mt-2 text-xs text-gray-500">
                 Note: Teaching Assistant will not provide direct answers to active assignments, but will help with concepts and similar examples.
               </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Step-by-step Tutorials */}
+        <div>
+          <h2 className="mb-4 text-xl font-semibold">Step-by-Step Tutorials</h2>
+          <Card>
+            <CardHeader>
+              <CardTitle>Interactive Tutorials</CardTitle>
+              <CardDescription>
+                Learn a skill with guided, step-by-step walkthroughs
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Link href={`/s/${params.classId}/tutorials`}>
+                <Button variant="outline" className="w-full">
+                  Browse Tutorials
+                </Button>
+              </Link>
             </CardContent>
           </Card>
         </div>

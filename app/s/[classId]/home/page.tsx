@@ -74,26 +74,6 @@ export default async function StudentHomePage({
 
   const practiceSet = class_.personalizedSets[0]
 
-  // Get focus concepts (top 1-3 skills student is working on)
-  let focusConcepts: any[] = []
-  try {
-    focusConcepts = await (prisma as any).focusConcept.findMany({
-      where: {
-        userId: session.id,
-        classId: params.classId,
-      },
-      include: {
-        skill: true,
-      },
-      orderBy: {
-        priority: 'desc',
-      },
-      take: 3,
-    })
-  } catch (error) {
-    console.error('Error fetching focus concepts:', error)
-    // Model might not exist yet, continue without focus concepts
-  }
 
   // Get teacher messages
   let teacherMessages: any[] = []
@@ -220,25 +200,6 @@ export default async function StudentHomePage({
             )}
           </div>
         </div>
-
-        {/* Focus Concepts */}
-        {focusConcepts.length > 0 && (
-          <div>
-            <h2 className="mb-4 text-xl font-semibold">Focus Concepts</h2>
-            <Card>
-              <CardContent className="pt-6">
-                <p className="mb-2 text-sm font-medium text-gray-700">
-                  You're working on:
-                </p>
-                <ul className="list-disc list-inside space-y-1 text-sm text-gray-600">
-                  {focusConcepts.map((concept) => (
-                    <li key={concept.id}>{concept.skill.name}</li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          </div>
-        )}
 
         {/* Teacher Messages */}
         {teacherMessages.length > 0 && (

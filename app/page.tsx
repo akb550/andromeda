@@ -16,7 +16,7 @@ export default async function HomePage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gray-50">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background">
       <div className="w-full max-w-2xl space-y-8 p-8 text-center">
         <h1 className="text-5xl font-bold">Andromeda</h1>
         <p className="text-xl text-gray-600">

@@ -26,6 +26,8 @@ model User {
   teacherMessages  TeacherMessage[]
   focusConcepts    FocusConcept[]
   spacedRepetitionItems SpacedRepetitionItem[]
+  teachingAssistantConversations TeachingAssistantConversation[]
+  tutorialProgress UserTutorialProgress[]
 }
 
 model Class {
@@ -50,6 +52,7 @@ model Class {
   personalizationSettings ClassPersonalizationSettings?
   focusConcepts      FocusConcept[]
   spacedRepetitionItems SpacedRepetitionItem[]
+  teachingAssistantConversations TeachingAssistantConversation[]
 
   @@index([teacherId])
   @@index([joinCode])
@@ -84,6 +87,7 @@ model Skill {
   personalizedSetItems    PersonalizedSetItem[]
   focusConcepts           FocusConcept[]
   spacedRepetitionItems    SpacedRepetitionItem[]
+  tutorials               Tutorial[]
 
   @@unique([subject, name])
   @@index([subject])
@@ -143,6 +147,7 @@ model Question {
   skill      Skill      @relation(fields: [skillId], references: [id], onDelete: Cascade)
   attempts   Attempt[]
   spacedRepetitionItems SpacedRepetitionItem[]
+  tutorialSteps TutorialStep[]
 
   @@index([assignmentId])
   @@index([skillId])
@@ -313,4 +318,69 @@ model SpacedRepetitionItem {
   @@index([userId, classId])
   @@index([nextReviewAt])
   @@index([questionId])
+}
+
+model TeachingAssistantConversation {
+  id          String   @id @default(cuid())
+  userId      String   @db.Uuid
+  classId     String
+  skillId     String?  // Optional - can be null for general conversations
+  skillName   String?  // Cached skill name for display
+  messages    String   @db.Text // JSON array of messages
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  class Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, classId])
+  @@index([updatedAt])
+}
+
+model Tutorial {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  skillId     String
+  content     String?  // JSON content or reference to content
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  skill       Skill    @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  steps       TutorialStep[]
+  progress    UserTutorialProgress[]
+
+  @@index([skillId])
+}
+
+model TutorialStep {
+  id          String   @id @default(cuid())
+  tutorialId  String
+  order       Int
+  title       String
+  content     String   // JSON or Markdown
+  type        String   // EXPLANATION, QUESTION, INTERACTIVE
+  questionId  String?  // Optional link to a question
+
+  tutorial    Tutorial @relation(fields: [tutorialId], references: [id], onDelete: Cascade)
+  question    Question? @relation(fields: [questionId], references: [id])
+
+  @@index([tutorialId])
+}
+
+model UserTutorialProgress {
+  id          String   @id @default(cuid())
+  userId      String   @db.Uuid
+  tutorialId  String
+  currentStep Int      @default(0)
+  completed   Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tutorial    Tutorial @relation(fields: [tutorialId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, tutorialId])
+  @@index([userId])
 }

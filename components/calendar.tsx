@@ -138,7 +138,7 @@ export function Calendar({ events, onDateClick }: CalendarProps) {
                 'rounded-lg border p-2 flex flex-col min-h-[200px]',
                 isTodayDate
                   ? 'border-primary bg-primary/5'
-                  : 'border-gray-200 bg-white'
+                  : 'border-gray-200 bg-card dark:border-gray-700'
               )}
             >
               {/* Day Header */}
@@ -171,7 +171,7 @@ export function Calendar({ events, onDateClick }: CalendarProps) {
                       href={`/s/${event.classId}/assignments/${event.assignmentId}`}
                       className="block"
                     >
-                      <div className="text-xs text-blue-700 hover:text-blue-900 hover:underline bg-blue-50 rounded px-2 py-1.5 border border-blue-100 break-words">
+                      <div className="text-xs hover:underline bg-card text-card-foreground rounded px-2 py-1.5 border border-gray-200 dark:border-gray-700 break-words">
                         {event.title}
                       </div>
                     </Link>

@@ -10,7 +10,8 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { BrainProgress } from '@/components/brain-progress'
+import { RadialProgress } from '@/components/ui/radial-progress'
+import { DrawingCanvas } from '@/components/ui/drawing-canvas'
 
 interface Question {
   id: string
@@ -57,19 +58,42 @@ export function HomeworkPlayer({
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null)
   const [loading, setLoading] = useState(false)
   const [completed, setCompleted] = useState(false)
-  const [showHint, setShowHint] = useState(false)
+  const [questionAttempts, setQuestionAttempts] = useState<Record<string, Array<{ id: string; response: string; isCorrect: boolean }>>>({})
 
   const question = assignment.questions[currentIndex]
-  const attempts = question?.attempts || []
+  // Use local state for attempts, fallback to prop if not in state
+  const attempts = questionAttempts[question?.id] || question?.attempts || []
   const hasPreviousAttempt = attempts.length > 0
+  const latestAttempt = attempts.length > 0 ? attempts[0] : null
+
+  // Initialize attempts from props
+  useEffect(() => {
+    const initialAttempts: Record<string, Array<{ id: string; response: string; isCorrect: boolean }>> = {}
+    assignment.questions.forEach((q) => {
+      if (q.attempts && q.attempts.length > 0) {
+        initialAttempts[q.id] = q.attempts
+      }
+    })
+    setQuestionAttempts(initialAttempts)
+  }, [assignment.questions])
 
   useEffect(() => {
-    if (hasPreviousAttempt && attempts[0]) {
-      setResponse(attempts[0].response)
-      setIsCorrect(attempts[0].isCorrect)
+    if (hasPreviousAttempt && latestAttempt) {
+      try {
+        const parsedResponse = JSON.parse(latestAttempt.response)
+        setResponse(typeof parsedResponse === 'object' && parsedResponse.value ? parsedResponse.value : latestAttempt.response)
+      } catch {
+        setResponse(latestAttempt.response)
+      }
+      setIsCorrect(latestAttempt.isCorrect)
       setSubmitted(true)
+    } else {
+      // Reset state when no previous attempt exists
+      setResponse('')
+      setIsCorrect(null)
+      setSubmitted(false)
     }
-  }, [question?.id, hasPreviousAttempt, attempts])
+  }, [question?.id, hasPreviousAttempt, latestAttempt])
 
   const handleSubmit = async () => {
     if (!response.trim()) return
@@ -90,6 +114,24 @@ export function HomeworkPlayer({
 
       setIsCorrect(data.isCorrect)
       setSubmitted(true)
+
+      // Update local attempts state
+      setQuestionAttempts((prev) => {
+        const newAttempts = { ...prev }
+        if (!newAttempts[question.id]) {
+          newAttempts[question.id] = []
+        }
+        // Add the new attempt at the beginning
+        newAttempts[question.id] = [
+          {
+            id: data.attempt.id || Date.now().toString(),
+            response: JSON.stringify({ value: response }),
+            isCorrect: data.isCorrect,
+          },
+          ...newAttempts[question.id],
+        ]
+        return newAttempts
+      })
 
       // Check if this was the last question
       if (currentIndex === assignment.questions.length - 1) {
@@ -124,12 +166,15 @@ export function HomeworkPlayer({
   const handleNext = () => {
     if (currentIndex < assignment.questions.length - 1) {
       setCurrentIndex(currentIndex + 1)
-      setResponse('')
-      setSubmitted(false)
-      setIsCorrect(null)
     } else {
       router.push(`/s/${classId}/home`)
     }
+  }
+
+  const handleRetry = () => {
+    setResponse('')
+    setSubmitted(false)
+    setIsCorrect(null)
   }
 
   if (completed) {
@@ -167,32 +212,31 @@ export function HomeworkPlayer({
 
   const progress = ((currentIndex + 1) / assignment.questions.length) * 100
   
-  // Calculate completed questions
+  // Calculate completed questions using local state
   const completedQuestions = assignment.questions.filter((q) => {
-    const attempts = q.attempts || []
+    const attempts = questionAttempts[q.id] || q.attempts || []
     return attempts.length > 0 && attempts[0].isCorrect
   }).length
-  
-  const status: 'not-started' | 'in-progress' | 'complete' = 
-    completedQuestions === 0 ? 'not-started' : 
-    completedQuestions === assignment.questions.length ? 'complete' : 
-    'in-progress'
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8 relative">
-      {/* Brain Progress Indicator - Top Right Corner */}
-      <BrainProgress
-        current={completedQuestions}
-        total={assignment.questions.length}
-        status={status}
-      />
+    <main className="mx-auto max-w-7xl px-4 py-8 relative">
+      {/* Radial Progress Ring - Top Right, Below Nav */}
+      <div className="fixed top-20 right-4 z-50">
+        <RadialProgress
+          value={completedQuestions}
+          max={assignment.questions.length}
+          size={64}
+        />
+      </div>
+      
       <div className="mb-6">
-        <h1 className="mb-2 text-2xl font-bold">{assignment.title}</h1>
-        <div className="mb-2 flex justify-between text-sm text-gray-600">
+        <div className="mb-4 pr-20">
+          <h1 className="text-2xl font-bold leading-tight break-words">{assignment.title}</h1>
+        </div>
+        <div className="mb-2 text-sm text-gray-600">
           <span>
             Question {currentIndex + 1} of {assignment.questions.length}
           </span>
-          <span>{Math.round(progress)}% Complete</span>
         </div>
         <div className="h-2 w-full rounded-full bg-gray-200">
           <div
@@ -202,19 +246,10 @@ export function HomeworkPlayer({
         </div>
       </div>
 
-      {/* Teaching Assistant Notice */}
-      {hasActiveAttempts && (
-        <Alert className="mb-4 border-yellow-200 bg-yellow-50">
-          <AlertDescription>
-            Teaching Assistant is disabled during active homework attempts. 
-            {assignment.feedbackPolicy === 'PRACTICE' && ' You can get help with concepts after completing the assignment.'}
-          </AlertDescription>
-        </Alert>
-      )}
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2 md:items-start">
         {/* Question Card */}
-        <Card>
+        <Card className="h-full">
           <CardHeader>
             <CardTitle className="text-lg">{question.prompt}</CardTitle>
           </CardHeader>
@@ -261,20 +296,6 @@ export function HomeworkPlayer({
                   <div>
                     <div className="font-medium">✗ Incorrect</div>
                     <div className="mt-1 text-sm">Please review and try again.</div>
-                    {!showHint && (
-                      <Button
-                        variant="link"
-                        className="mt-2 p-0 h-auto text-sm"
-                        onClick={() => setShowHint(true)}
-                      >
-                        Show hint
-                      </Button>
-                    )}
-                    {showHint && (
-                      <div className="mt-2 text-sm italic">
-                        Hint: Review the concept of {question.skill?.name || 'this topic'}.
-                      </div>
-                    )}
                   </div>
                 )}
               </div>
@@ -296,9 +317,13 @@ export function HomeworkPlayer({
                 <Button onClick={handleSubmit} disabled={!response.trim() || loading} className="flex-1">
                   {loading ? 'Submitting...' : 'Submit'}
                 </Button>
-              ) : (
+              ) : isCorrect ? (
                 <Button onClick={handleNext} className="flex-1">
                   {currentIndex === assignment.questions.length - 1 ? 'Finish' : 'Next Question'}
+                </Button>
+              ) : (
+                <Button onClick={handleRetry} className="flex-1" variant="outline">
+                  Retry
                 </Button>
               )}
 
@@ -307,11 +332,6 @@ export function HomeworkPlayer({
                   variant="outline"
                   onClick={() => {
                     setCurrentIndex(currentIndex - 1)
-                    setResponse('')
-                    setWorkspace('')
-                    setSubmitted(false)
-                    setIsCorrect(null)
-                    setShowHint(false)
                   }}
                 >
                   Previous
@@ -322,39 +342,24 @@ export function HomeworkPlayer({
         </Card>
 
         {/* Workspace/Scratch Area */}
-        <Card>
+        <Card className="h-full">
           <CardHeader>
             <CardTitle className="text-lg">Workspace</CardTitle>
           </CardHeader>
           <CardContent>
-            <Textarea
-              value={workspace}
-              onChange={(e) => setWorkspace(e.target.value)}
-              placeholder="Use this space for scratch work, notes, or calculations..."
-              className="min-h-[300px] font-mono text-sm"
+            <DrawingCanvas 
+              width={800}
+              height={400}
               disabled={submitted}
+              className="w-full"
             />
             <div className="mt-2 text-xs text-gray-500">
-              This workspace is for your notes only and won't be submitted.
+              Draw diagrams or sketches. This workspace is for your use only and won't be submitted.
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Teaching Assistant Link (disabled during active attempts) */}
-      <div className="mt-4">
-        {hasActiveAttempts ? (
-          <Button variant="outline" disabled className="w-full">
-            Teaching Assistant (Disabled during homework)
-          </Button>
-        ) : (
-          <Link href={`/s/${classId}/office-hours`}>
-            <Button variant="outline" className="w-full">
-              Get Help from Teaching Assistant
-            </Button>
-          </Link>
-        )}
-      </div>
     </main>
   )
 }

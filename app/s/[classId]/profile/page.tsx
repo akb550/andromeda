@@ -3,6 +3,8 @@ import { getSession } from '@/lib/session'
 import { prisma } from '@/lib/db'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { JoinClassForm } from './join-class-form'
+import { ThemeToggle } from './theme-toggle'
 
 export default async function StudentProfilePage({
   params,
@@ -89,11 +91,27 @@ export default async function StudentProfilePage({
           </CardContent>
         </Card>
 
-        {/* Enrolled Classes */}
+        {/* Appearance Settings */}
         <Card>
           <CardHeader>
-            <CardTitle>Enrolled Classes</CardTitle>
-            <CardDescription>Classes you are currently enrolled in</CardDescription>
+            <CardTitle>Appearance</CardTitle>
+            <CardDescription>Customize your theme preferences</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ThemeToggle />
+          </CardContent>
+        </Card>
+
+        {/* My Classes */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>My Classes</CardTitle>
+                <CardDescription>Classes you are currently enrolled in</CardDescription>
+              </div>
+              <JoinClassForm />
+            </div>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">

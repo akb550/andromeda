@@ -4,6 +4,7 @@ import { calculateSkillPerformance, getPerformanceTrend } from '@/lib/performanc
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ClassSelector } from '@/app/s/[classId]/dashboard/class-selector'
 import { prisma } from '@/lib/db'
+import Link from 'next/link'
 
 export default async function AllClassesSkillsPage() {
   const session = await getSession()
@@ -25,6 +26,50 @@ export default async function AllClassesSkillsPage() {
     performance.slice(0, 10).map((p) => getPerformanceTrend(session.id, 4, undefined, p.skillId))
   )
 
+  // Get class associations for each skill - optimized single query
+  const skillClassMap = new Map<string, string[]>()
+  if (performance.length > 0) {
+    const skillIds = performance.map(s => s.skillId)
+    const assignments = await prisma.assignment.findMany({
+      where: {
+        classId: { in: allClasses.map(c => c.id) },
+        questions: {
+          some: {
+            skillId: { in: skillIds },
+          },
+        },
+      },
+      select: {
+        classId: true,
+        class: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        questions: {
+          select: {
+            skillId: true,
+          },
+          distinct: ['skillId'],
+        },
+      },
+    })
+
+    // Build map of skill -> classes
+    for (const assignment of assignments) {
+      for (const question of assignment.questions) {
+        if (!skillClassMap.has(question.skillId)) {
+          skillClassMap.set(question.skillId, [])
+        }
+        const classes = skillClassMap.get(question.skillId)!
+        if (!classes.includes(assignment.class.name) && classes.length < 3) {
+          classes.push(assignment.class.name)
+        }
+      }
+    }
+  }
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
       <div className="mb-6 flex items-center justify-between">
@@ -45,11 +90,22 @@ export default async function AllClassesSkillsPage() {
             ? trend[trend.length - 1].accuracy - trend[0].accuracy 
             : 0
 
+          // Find first class that has this skill for linking
+          const firstClass = allClasses[0]
+          const associatedClasses = skillClassMap.get(skill.skillId) || []
           return (
-            <Card key={skill.skillId}>
-              <CardHeader>
-                <CardTitle className="text-lg">{skill.skillName}</CardTitle>
-              </CardHeader>
+            <Card key={skill.skillId} className="cursor-pointer hover:shadow-md transition-shadow">
+              <Link href={`/s/${firstClass.id}/skills/${skill.skillId}`}>
+                <CardHeader>
+                  <CardTitle className="text-lg">{skill.skillName}</CardTitle>
+                  {associatedClasses.length > 0 && (
+                    <div className="mt-1 text-xs text-gray-500">
+                      {associatedClasses.length === 1 
+                        ? `Class: ${associatedClasses[0]}`
+                        : `Classes: ${associatedClasses.join(', ')}${associatedClasses.length === 3 ? '...' : ''}`}
+                    </div>
+                  )}
+                </CardHeader>
               <CardContent>
                 <div className="mb-4">
                   <div className="mb-2 flex items-center justify-between">
@@ -107,6 +163,7 @@ export default async function AllClassesSkillsPage() {
                   )}
                 </div>
               </CardContent>
+              </Link>
             </Card>
           )
         })}

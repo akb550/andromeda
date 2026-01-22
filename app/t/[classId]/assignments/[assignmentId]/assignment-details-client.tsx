@@ -103,7 +103,7 @@ export function AssignmentDetailsClient({
         <CardContent>
           <div className="space-y-4">
             {questionStats.map((question, idx) => (
-              <div key={question.id} className="rounded border p-4">
+              <div key={question.id} className="rounded-xl border p-4">
                 <div className="mb-2 flex items-start justify-between">
                   <div className="flex-1">
                     <div className="mb-1 text-sm font-medium">

@@ -36,7 +36,7 @@ export function StudentTabs({ classId }: StudentTabsProps) {
   ]
 
   return (
-    <div className="border-b bg-white">
+    <div className="border-b bg-background">
       <div className="mx-auto max-w-7xl px-4">
         <nav className="flex gap-1">
           {tabs.map((tab) => {
