@@ -114,13 +114,13 @@ export default async function StudyPage({
             defaultClassId={params.classId}
             defaultPracticeType="class"
           />
-          <ClassSelector 
-            classes={allClasses} 
-            currentClassId={params.classId} 
-            currentClassName={class_.name}
-            showAllClassesOption={false}
-            pageType="study"
-          />
+        <ClassSelector 
+          classes={allClasses} 
+          currentClassId={params.classId} 
+          currentClassName={class_.name}
+          showAllClassesOption={false}
+          pageType="study"
+        />
         </div>
       </div>
 

@@ -84,8 +84,8 @@ export default async function SkillDetailPage({
         </Link>
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold">{skill.name}</h1>
-            <p className="mt-2 text-gray-600">{skill.description || 'No description available'}</p>
+        <h1 className="text-3xl font-bold">{skill.name}</h1>
+        <p className="mt-2 text-gray-600">{skill.description || 'No description available'}</p>
           </div>
           <PracticeModeButton
             defaultPracticeType="skill"

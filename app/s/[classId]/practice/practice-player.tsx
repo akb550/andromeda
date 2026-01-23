@@ -134,7 +134,7 @@ export function PracticePlayer({
       setCompletedCount(prev => prev + 1)
     }
 
-      // Mark set as done if last question
+    // Mark set as done if last question
     if (currentIndex === practiceSet.items.length - 1) {
       if (isInfinite) {
           // If infinite, we might want to just show a "continue?" or "done?" dialog, 
@@ -142,19 +142,19 @@ export function PracticePlayer({
           // but with a different success message or option to restart/continue.
           setCompleted(true)
       } else {
-        try {
-            await fetch('/api/personalized-sets/complete', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                setId: practiceSet.id,
-            }),
-            })
-            setTimeout(() => {
-            setCompleted(true)
-            }, 2000)
-        } catch (err) {
-            console.error('Complete error:', err)
+      try {
+        await fetch('/api/personalized-sets/complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            setId: practiceSet.id,
+          }),
+        })
+        setTimeout(() => {
+          setCompleted(true)
+        }, 2000)
+      } catch (err) {
+        console.error('Complete error:', err)
         }
       }
     }
