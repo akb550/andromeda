@@ -2,6 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+/* KaTeX math rendering - ensure readable fonts and theme colors */
+.katex { font-size: 1.1em !important; }
+.katex-display { font-size: 1.21em !important; overflow-x: auto; overflow-y: hidden; }
+.katex .mord { color: inherit !important; }
+.katex .mop,
+.katex .mbin,
+.katex .mrel,
+.katex .minner,
+.katex .mpunct { color: inherit !important; }
+
 @layer base {
   :root {
     /* Bento UI Theme */
@@ -25,6 +35,24 @@
     --input: 40 10% 88%;
     --ring: 222.2 84% 4.9%;
     --radius: 1rem;
+
+    /* 8pt grid scale - industry standard for pixel-perfect layouts */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-12: 48px;
+    --space-16: 64px;
+
+    /* Dashboard layout spacing tokens - fluid spacing using clamp() with 8pt-aligned values */
+    /* Formula: clamp(minPx, minPx + (maxPx - minPx) * (100vw - 320px) / (1440 - 320), maxPx) */
+    --dashboard-margin: clamp(16px, 16px + 8 * (100vw - 320px) / 1120, 24px);
+    --dashboard-padding: clamp(12px, 12px + 8 * (100vw - 320px) / 1120, 20px);
+    --dashboard-gap: clamp(12px, 12px + 4 * (100vw - 320px) / 1120, 16px);
+    --section-gap: clamp(8px, 8px + 4 * (100vw - 320px) / 1120, 12px);
+    --card-gap: clamp(12px, 12px + 4 * (100vw - 320px) / 1120, 16px);
   }
 
   .dark {
@@ -52,6 +80,37 @@
     --border: 40 10% 88%;
     --input: 40 10% 88%;
     --ring: 220 10% 40%;
+  }
+}
+
+/* Carousel containment: white cards must stay fully within section background with border space */
+.carousel-section {
+  container-type: inline-size;
+  container-name: carousel;
+  overflow: hidden;
+}
+.carousel-section .carousel-scroll {
+  /* Equal padding above and below cards - balanced background space top and bottom */
+  padding: var(--dashboard-padding) 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  gap: var(--card-gap);
+}
+.carousel-card {
+  max-width: 100%;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+.carousel-card > * {
+  overflow: hidden;
+  max-width: 100%;
+}
+
+/* Container queries for responsive carousel cards - uses content area width, not viewport */
+@container carousel (min-width: 320px) {
+  .carousel-card {
+    width: min(280px, 50cqw);
+    min-width: min(160px, 35cqw);
   }
 }
 

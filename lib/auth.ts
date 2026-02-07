@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { createClient } from './supabase/server'
 
 export interface SessionUser {
@@ -7,7 +8,7 @@ export interface SessionUser {
   role: string // 'STUDENT' or 'TEACHER'
 }
 
-export async function getSessionUser(): Promise<SessionUser | null> {
+export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   try {
     const supabase = await createClient()
     
@@ -68,7 +69,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     console.error('getSessionUser error:', error)
     return null
   }
-}
+})
 
 export async function getUserById(id: string): Promise<SessionUser | null> {
   const supabase = await createClient()

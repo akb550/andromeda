@@ -17,79 +17,126 @@ export default async function PracticePage({
   const type = searchParams.type as string
   const targetId = searchParams.targetId as string
   const count = searchParams.count as string
+  const sessionId = searchParams.sessionId as string // Get sessionId from URL if resuming
 
-  // Handle "infinite" practice mode (custom generated)
-  if (mode === 'infinite') {
-    // Determine the question count (default to 10 if infinite or invalid, though infinite logic will be handled in generation)
-    // For now, if "infinite" is selected, we might generate a batch (e.g., 5 or 10) and then fetch more on the client side.
-    // Or, we generate the requested fixed amount.
-    const questionCount = count === 'infinite' ? 10 : parseInt(count || '10', 10)
-    
-    // In the future: call AI service to generate questions based on type and targetId
-    // For now: Fetch existing questions from the database that match the criteria to simulate generation
-    
-    let whereClause: any = {
-        // basic filtering to find "random" questions
-    }
-
-    if (type === 'skill' && targetId) {
-        whereClause.skillId = targetId
-    } else if (type === 'class' && targetId) {
-        whereClause.assignment = { classId: targetId }
-    } else {
-         // personalized (weaknesses) or default - fetch from class context
-         whereClause.assignment = { classId: params.classId }
-         // potentially filter by mastery level if we had that logic ready
-    }
-
-    const randomQuestions = await prisma.question.findMany({
-        where: whereClause,
-        take: questionCount,
-        include: {
-            skill: true
-        },
-        // Prisma doesn't support random ordering natively easily without raw SQL,
-        // so we'll just take recent ones for this mock implementation
-        orderBy: { createdAt: 'desc' } 
-    })
-    
-    // Construct a "virtual" practice set from these questions
-    const mockPracticeSet = {
-        id: 'infinite-session', // dummy ID
-        items: randomQuestions.map(q => ({
-            id: q.id,
-            questionPrompt: q.prompt,
-            answerKey: q.answerKey, // Assuming this is stored in a format the player understands
-            skill: {
-                id: q.skill.id,
-                name: q.skill.name
+  // Handle "infinite" practice mode (AI-powered) or when type is "personalized"
+  if (mode === 'infinite' || type === 'personalized' || sessionId) {
+    try {
+      const { startInfinitePracticeSession } = await import('@/lib/ai/infinite-practice')
+      
+      // Determine skill IDs based on type (only if not resuming)
+      // Run queries in parallel for better performance
+      let skillIds: string[] | undefined
+      if (!sessionId) {
+        if (type === 'skill' && targetId) {
+          skillIds = [targetId]
+        } else if (type === 'class' && targetId) {
+          // Get skills from class assignments
+          const assignment = await prisma.assignment.findUnique({
+            where: { id: targetId },
+            include: {
+              assignmentSkills: true,
             },
-            choices: q.choices,
-            type: q.type
-        }))
-    }
+          })
+          if (assignment) {
+            skillIds = assignment.assignmentSkills.map((as) => as.skillId)
+          }
+        }
+        // For "personalized" type, skillIds will be undefined, which will trigger
+        // the function to get weak skills automatically
+      }
 
-    if (mockPracticeSet.items.length === 0) {
+      // Start or resume infinite practice session (with request deduplication)
+      const { sessionId: activeSessionId, questions } = await startInfinitePracticeSession(
+        session.id,
+        params.classId,
+        skillIds,
+        sessionId // Pass sessionId to resume if provided
+      )
+
+      if (questions.length === 0) {
+        // Try to provide more helpful error message
+        const class_ = await prisma.class.findUnique({
+          where: { id: params.classId },
+          select: { name: true },
+        })
+
         return (
-            <main className="mx-auto max-w-3xl px-4 py-8">
-              <div className="rounded-lg border bg-card p-8 text-center">
-                <h1 className="mb-4 text-2xl font-bold">No Practice Questions Found</h1>
-                <p className="text-gray-600">
-                  We couldn't find any questions matching your criteria to practice with.
-                </p>
-              </div>
-            </main>
-          )
-    }
+          <main className="mx-auto max-w-3xl px-4 py-8">
+            <div className="rounded-lg border bg-card p-8 text-center">
+              <h1 className="mb-4 text-2xl font-bold">No Practice Questions Found</h1>
+              <p className="text-gray-600 mb-4">
+                We couldn't generate any questions for {class_?.name || 'this class'}. This might be because:
+              </p>
+              <ul className="text-left text-sm text-gray-600 mb-4 space-y-1 max-w-md mx-auto">
+                <li>• No assignments have been completed yet</li>
+                <li>• No skills are available for this class</li>
+                <li>• There was an error generating questions</li>
+              </ul>
+              <p className="text-gray-600 mb-4">
+                Try completing an assignment first, or contact your teacher if this issue persists.
+              </p>
+              <p className="text-xs text-gray-500 mt-4">
+                Debug: mode={mode}, type={type}, targetId={targetId}, skillIds={skillIds?.length || 0}
+              </p>
+            </div>
+          </main>
+        )
+      }
 
-    return (
-        <PracticePlayer 
-            practiceSet={mockPracticeSet} 
-            userId={session.id} 
-            classId={params.classId} 
-            isInfinite={count === 'infinite'}
+      // Construct practice set from AI-generated questions
+      const practiceSet = {
+        id: activeSessionId,
+        items: questions.map((q, idx) => ({
+          id: `ai-${activeSessionId}-${idx}`, // Stable IDs based on session
+          questionPrompt: q.prompt,
+          answerKey: JSON.stringify(q.answerKey),
+          skill: {
+            id: q.skillId,
+            name: q.skillName,
+          },
+          choices: q.choices ? JSON.stringify(q.choices) : null,
+          type: q.type,
+        })),
+      }
+
+      return (
+        <PracticePlayer
+          practiceSet={practiceSet}
+          userId={session.id}
+          classId={params.classId}
+          sessionId={activeSessionId}
+          isInfinite={count === 'infinite'}
         />
-    )
+      )
+    } catch (error) {
+      console.error('Error starting infinite practice:', error)
+      // Log full error details for debugging
+      if (error instanceof Error) {
+        console.error('Error details:', {
+          message: error.message,
+          stack: error.stack,
+          name: error.name,
+        })
+      }
+      
+      return (
+        <main className="mx-auto max-w-3xl px-4 py-8">
+          <div className="rounded-lg border bg-card p-8 text-center">
+            <h1 className="mb-4 text-2xl font-bold">Error Starting Practice</h1>
+            <p className="text-gray-600 mb-2">
+              There was an error starting your practice session.
+            </p>
+            <p className="text-sm text-gray-500 mb-4">
+              {error instanceof Error ? error.message : 'Unknown error occurred'}
+            </p>
+            <p className="text-gray-600">
+              Please try again, or complete an assignment to generate a personalized practice set.
+            </p>
+          </div>
+        </main>
+      )
+    }
   }
 
   const practiceSet = await prisma.personalizedSet.findFirst({
@@ -120,6 +167,9 @@ export default async function PracticePage({
       </main>
     )
   }
+
+  // Note: AnswerKey validation happens client-side in PracticePlayer right before checking answers
+  // This ensures answerKeys are validated and fixed immediately when needed, without blocking page load
 
   return <PracticePlayer practiceSet={practiceSet} userId={session.id} classId={params.classId} isInfinite={false} />
 }

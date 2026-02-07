@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/session'
 import { prisma } from '@/lib/db'
 import { Nav } from '@/components/nav'
-import { SidebarNav } from '@/components/sidebar-nav'
+import { TeacherLayoutClient } from '@/components/teacher-layout-client'
 
 export default async function TeacherLayout({
   children,
@@ -30,13 +30,10 @@ export default async function TeacherLayout({
 
   return (
     <div className="h-screen bg-background flex flex-col overflow-hidden">
-      <Nav user={session} currentClassId={params.classId} />
-      <div className="flex flex-1 overflow-hidden min-h-0">
-        <SidebarNav classId={params.classId} role="TEACHER" />
-        <main className="flex-1 overflow-y-auto bg-background min-w-0">
-          {children}
-        </main>
-      </div>
+      <Nav user={session} currentClassId={params.classId} classStatus="Stable" />
+      <TeacherLayoutClient classId={params.classId}>
+        {children}
+      </TeacherLayoutClient>
     </div>
   )
 }

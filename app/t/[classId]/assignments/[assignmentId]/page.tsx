@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { AssignmentDetailsClient } from './assignment-details-client'
+import { formatAssignmentStatus } from '@/lib/utils'
 
 export default async function AssignmentDetailPage({
   params,
@@ -70,7 +71,7 @@ export default async function AssignmentDetailPage({
         </Link>
         <h1 className="text-3xl font-bold">{assignment.title}</h1>
         <p className="text-gray-600">
-          Status: {assignment.status} • {Math.round(completionRate)}% complete
+          Status: {formatAssignmentStatus(assignment.status)} • {Math.round(completionRate)}% complete
         </p>
       </div>
 

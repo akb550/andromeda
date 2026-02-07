@@ -1,27 +1,29 @@
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/session'
 import { prisma } from '@/lib/db'
-import { AssignmentCreator } from './assignment-creator'
+import { SourceStepClient } from './source-step-client'
 
-export default async function NewAssignmentPage({
+export default async function NewAssignmentSourcePage({
   params,
 }: {
   params: { classId: string }
 }) {
   const session = await getSession()
-  if (!session) redirect('/login')
+  if (!session || session.role !== 'TEACHER') redirect('/login')
 
   const class_ = await prisma.class.findUnique({
     where: { id: params.classId },
+    select: { name: true, period: true },
   })
 
-  if (!class_) redirect('/classes')
+  const className = class_?.name ?? 'Class'
+  const classPeriod = class_?.period ?? null
 
-  const skills = await prisma.skill.findMany({
-    where: { subject: class_.subject },
-    orderBy: { name: 'asc' },
-  })
-
-  return <AssignmentCreator classId={params.classId} skills={skills} />
+  return (
+    <SourceStepClient
+      classId={params.classId}
+      className={className}
+      classPeriod={classPeriod}
+    />
+  )
 }
-

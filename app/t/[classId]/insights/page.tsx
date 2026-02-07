@@ -2,10 +2,10 @@ import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/session'
 import { prisma } from '@/lib/db'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { calculateSkillPerformance, getWeakSkills } from '@/lib/performance-analytics'
 import { getAllAssignmentProgress, hasMissingWork } from '@/lib/assignment-utils'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
+import { TeacherClassSelector } from '@/app/t/[classId]/dashboard/teacher-class-selector'
 
 export default async function TeacherInsightsPage({
   params,
@@ -41,47 +41,65 @@ export default async function TeacherInsightsPage({
   if (!class_) redirect('/classes')
 
   const students = class_.memberships.map((m) => m.user)
+  const studentIds = new Set(students.map((s) => s.id))
 
-  // Calculate skill difficulty for the class
-  const skillDifficulty = new Map<
+  // Calculate per-student mastery for each skill, then average across students
+  // This gives equal weight to each student (not biased by attempt count)
+  const skillPerStudent: Map<
     string,
-    { skillName: string; totalAttempts: number; correctAttempts: number; students: Set<string> }
-  >()
+    { skillName: string; studentMasteries: Map<string, { correct: number; total: number }> }
+  > = new Map()
 
   for (const assignment of class_.assignments) {
     for (const question of assignment.questions) {
       const skillId = question.skillId
       const skillName = question.skill?.name || 'Unknown'
 
-      if (!skillDifficulty.has(skillId)) {
-        skillDifficulty.set(skillId, {
+      if (!skillPerStudent.has(skillId)) {
+        skillPerStudent.set(skillId, {
           skillName,
-          totalAttempts: 0,
-          correctAttempts: 0,
-          students: new Set(),
+          studentMasteries: new Map(),
         })
       }
 
-      const skill = skillDifficulty.get(skillId)!
+      const skill = skillPerStudent.get(skillId)!
       for (const attempt of question.attempts) {
-        skill.totalAttempts++
-        if (attempt.isCorrect) {
-          skill.correctAttempts++
+        const uid = attempt.userId
+        if (!skill.studentMasteries.has(uid)) {
+          skill.studentMasteries.set(uid, { correct: 0, total: 0 })
         }
-        skill.students.add(attempt.userId)
+        const s = skill.studentMasteries.get(uid)!
+        s.total++
+        if (attempt.isCorrect) s.correct++
       }
     }
   }
 
-  // Convert to array and calculate mastery
-  const skillDifficultyArray = Array.from(skillDifficulty.entries())
-    .map(([skillId, data]) => ({
-      skillId,
-      skillName: data.skillName,
-      mastery: data.totalAttempts > 0 ? data.correctAttempts / data.totalAttempts : 0,
-      totalAttempts: data.totalAttempts,
-      studentCount: data.students.size,
-    }))
+  // Average mastery = mean of each student's mastery (students with 0 attempts = 0%)
+  const skillDifficultyArray = Array.from(skillPerStudent.entries())
+    .map(([skillId, data]) => {
+      let sumMastery = 0
+      let studentCount = 0
+      for (const studentId of Array.from(studentIds)) {
+        const m = data.studentMasteries.get(studentId)
+        const mastery = m && m.total > 0 ? m.correct / m.total : 0
+        sumMastery += mastery
+        studentCount++
+      }
+      const totalAttempts = Array.from(data.studentMasteries.values()).reduce(
+        (sum, m) => sum + m.total,
+        0
+      )
+      const mastery = studentCount > 0 ? sumMastery / studentCount : 0
+      const studentsWhoAttempted = data.studentMasteries.size
+      return {
+        skillId,
+        skillName: data.skillName,
+        mastery,
+        totalAttempts,
+        studentCount: studentsWhoAttempted,
+      }
+    })
     .sort((a, b) => a.mastery - b.mastery) // Sort by difficulty (lowest mastery first)
 
   // Identify students at risk
@@ -115,94 +133,29 @@ export default async function TeacherInsightsPage({
     }
   }
 
-  // Get intervention recommendations
-  const interventionRecommendations: Array<{
-    skillId: string
-    skillName: string
-    studentCount: number
-    mastery: number
-    priority: 'high' | 'medium' | 'low'
-  }> = skillDifficultyArray
-    .filter((s) => s.mastery < 0.7 && s.totalAttempts > 0)
-    .slice(0, 10)
-    .map((s) => ({
-      skillId: s.skillId,
-      skillName: s.skillName,
-      studentCount: s.studentCount,
-      mastery: s.mastery,
-      priority: s.mastery < 0.5 ? 'high' : s.mastery < 0.6 ? 'medium' : 'low',
-    }))
+  const allClasses = await prisma.class.findMany({
+    where: { teacherId: session.id },
+    select: { id: true, name: true, subject: true, period: true },
+    orderBy: { name: 'asc' },
+  })
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">Class Insights - {class_.name}</h1>
-        <p className="mt-2 text-gray-600">
-          Identify struggling students and concepts that need attention
-        </p>
-      </div>
-
-      {/* Intervention Recommendations */}
-      <div className="mb-8">
-        <Card>
-          <CardHeader>
-            <CardTitle>Intervention Recommendations</CardTitle>
-            <CardDescription>
-              Skills where short interventions will have the greatest impact
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {interventionRecommendations.length > 0 ? (
-                interventionRecommendations.map((rec) => (
-                  <div
-                    key={rec.skillId}
-                    className="rounded-lg border p-4"
-                  >
-                    <div className="mb-2 flex items-center justify-between">
-                      <div>
-                        <h3 className="font-semibold">{rec.skillName}</h3>
-                        <p className="text-sm text-gray-600">
-                          {rec.studentCount} {rec.studentCount === 1 ? 'student' : 'students'} struggling
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <div
-                          className={`inline-block rounded-full px-3 py-1 text-sm font-medium ${
-                            rec.priority === 'high'
-                              ? 'bg-red-100 text-red-800'
-                              : rec.priority === 'medium'
-                              ? 'bg-yellow-100 text-yellow-800'
-                              : 'bg-blue-100 text-blue-800'
-                          }`}
-                        >
-                          {rec.priority === 'high' ? 'High Priority' :
-                           rec.priority === 'medium' ? 'Medium Priority' :
-                           'Low Priority'}
-                        </div>
-                        <div className="mt-1 text-sm text-gray-600">
-                          {Math.round(rec.mastery * 100)}% mastery
-                        </div>
-                      </div>
-                    </div>
-                    <div className="h-2 w-full rounded-full bg-gray-200">
-                      <div
-                        className={`h-2 rounded-full ${
-                          rec.mastery < 0.5 ? 'bg-red-500' :
-                          rec.mastery < 0.6 ? 'bg-yellow-500' :
-                          'bg-blue-500'
-                        }`}
-                        style={{ width: `${rec.mastery * 100}%` }}
-                      />
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <p className="text-gray-600">No immediate interventions needed. Class is performing well.</p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+      <div className="mb-6 flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold">Class Insights - {class_.name}</h1>
+          <p className="mt-2 text-gray-600">
+            Identify struggling students and concepts that need attention
+          </p>
+        </div>
+        <TeacherClassSelector
+          classes={allClasses}
+          currentClassId={params.classId}
+          currentClassName={class_.name}
+          currentClassSubject={class_.subject}
+          currentClassPeriod={class_.period}
+          pageType="insights"
+        />
       </div>
 
       {/* Students at Risk */}
@@ -236,7 +189,7 @@ export default async function TeacherInsightsPage({
                         )}
                       </div>
                     </div>
-                    <Link href={`/t/${params.classId}/roster`}>
+                    <Link href={`/t/${params.classId}/roster/${student.studentId}`}>
                       <Button variant="outline" size="sm">
                         View Details
                       </Button>

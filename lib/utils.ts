@@ -1,8 +1,7 @@
 import { type ClassValue, clsx } from "clsx"
-import { twMerge } from "tailwind-merge"
 
 export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs))
+  return clsx(inputs)
 }
 
 export function generateJoinCode(): string {
@@ -13,5 +12,11 @@ export function getJoinCodeExpiration(): Date {
   const date = new Date()
   date.setDate(date.getDate() + 30) // 30 days from now
   return date
+}
+
+/** Format assignment status for display (e.g. PUBLISHED → Published) */
+export function formatAssignmentStatus(status: string): string {
+  if (!status) return status
+  return status.charAt(0).toUpperCase() + status.slice(1).toLowerCase()
 }
 

@@ -23,6 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { AIMessageContentClient } from '@/components/ai-message-content-client'
 
 interface Skill {
   id: string
@@ -415,10 +416,25 @@ What would you like to start with?`,
         timestamp: new Date(),
       }
       setMessages((prev) => [...prev, errorMessage])
+      // Scroll to bottom after error message
+      setTimeout(() => {
+        const messagesContainer = document.querySelector('[data-messages-container]')
+        if (messagesContainer) {
+          messagesContainer.scrollTop = messagesContainer.scrollHeight
+        }
+      }, 100)
     } finally {
       setIsLoading(false)
     }
   }
+
+  // Scroll to bottom whenever messages change
+  useEffect(() => {
+    const messagesContainer = document.querySelector('[data-messages-container]')
+    if (messagesContainer) {
+      messagesContainer.scrollTop = messagesContainer.scrollHeight
+    }
+  }, [messages])
 
   const handleSend = async () => {
     if (!input.trim()) return
@@ -485,48 +501,54 @@ What would you like to start with?`,
                   No skills available yet. Complete assignments to see topics here.
                 </p>
               ) : (
-                <div className="relative h-24 overflow-visible">
-                  {/* Stack of topic cards */}
-                  <div className="relative h-full">
-                    {skills.slice(0, 5).map((skill, index) => {
-                      const isActive = selectedSkill?.id === skill.id
-                      const rightPeek = 8
-                      const topPeek = 6
-                      const rightOffset = index * rightPeek
-                      const topOffset = index * -topPeek
-                      const heightOffset = index * topPeek
-
-                      return (
-                        <div
-                          key={skill.id}
-                          className="absolute cursor-pointer"
-                          style={{
-                            left: `${rightOffset}px`,
-                            top: `${topOffset}px`,
-                            width: `calc(100% - ${rightOffset}px)`,
-                            height: `calc(100% - ${heightOffset}px)`,
-                            zIndex: isActive ? 100 : skills.length - index,
-                          }}
-                          onClick={() => setIsTopicsDialogOpen(true)}
-                        >
-                          <div className={cn(
-                            'h-full rounded-lg border-2 p-2 transition-all hover:shadow-lg',
-                            isActive
-                              ? 'border-primary shadow-md bg-card'
-                              : 'border-gray-200 dark:border-gray-700 bg-card'
-                          )}>
-                            <div className="font-medium text-xs truncate">
-                              {skill.name}
-                            </div>
-                            {skill.description && (
-                              <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-2">
-                                {skill.description}
+                <div className="space-y-2">
+                  <div className="relative h-24 overflow-visible">
+                    {/* Stack of topic cards - max 4 visible. Selected is always front (bottom-left, top layer). */}
+                    {(() => {
+                      const first4 = skills.slice(0, 4)
+                      const selected = selectedSkill && first4.find((s) => s.id === selectedSkill.id)
+                      const displaySkills = selected
+                        ? [selected, ...first4.filter((s) => s.id !== selected.id)]
+                        : first4
+                      return displaySkills.map((skill, index) => {
+                        const isActive = selectedSkill?.id === skill.id
+                        const rightPeek = 8
+                        const topPeek = 6
+                        const rightOffset = index * rightPeek
+                        const topOffset = index * -topPeek
+                        const heightOffset = index * topPeek
+                        return (
+                          <div
+                            key={skill.id}
+                            className="absolute cursor-pointer overflow-hidden"
+                            style={{
+                              left: `${rightOffset}px`,
+                              top: `${topOffset}px`,
+                              width: `calc(100% - ${rightOffset}px)`,
+                              height: `calc(100% - ${heightOffset}px)`,
+                              zIndex: isActive ? 50 : 4 - index,
+                            }}
+                            onClick={() => setIsTopicsDialogOpen(true)}
+                          >
+                            <div className={cn(
+                              'h-full rounded-lg border-2 p-2 transition-all hover:shadow-lg',
+                              isActive
+                                ? 'border-primary shadow-md bg-card'
+                                : 'border-gray-200 dark:border-gray-700 bg-card'
+                            )}>
+                              <div className="font-medium text-xs truncate">
+                                {skill.name}
                               </div>
-                            )}
+                              {skill.description && (
+                                <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-2">
+                                  {skill.description}
+                                </div>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      )
-                    })}
+                        )
+                      })
+                    })()}
                   </div>
                 </div>
               )}
@@ -562,52 +584,57 @@ What would you like to start with?`,
                   No past conversations yet. Start chatting to see your history here.
                 </div>
               ) : (
-                <div className="relative h-20 overflow-visible">
-                  {/* Stack of conversation cards */}
-                  <div className="relative h-full">
-                    {conversationHistories.slice(0, 5).map((history, index) => {
-                      const isActive = selectedHistoryId === history.id
-                      // Cards stack with right and top peeking, without overlap
-                      const rightPeek = 8
-                      const topPeek = 6
-                      const rightOffset = index * rightPeek
-                      const topOffset = index * -topPeek
-                      const heightOffset = index * topPeek
-                      
-                      return (
-                        <div
-                          key={history.id}
-                          className="absolute cursor-pointer"
-                          style={{
-                            left: `${rightOffset}px`,
-                            top: `${topOffset}px`,
-                            width: `calc(100% - ${rightOffset}px)`,
-                            height: `calc(100% - ${heightOffset}px)`,
-                            zIndex: isActive ? 100 : conversationHistories.length - index,
-                          }}
-                          onClick={() => setIsHistoryDialogOpen(true)}
-                        >
-                          <div className={cn(
-                            'h-full rounded-lg border-2 p-2 transition-all hover:shadow-lg',
-                            isActive
-                              ? 'border-primary shadow-md bg-card'
-                              : 'border-gray-200 dark:border-gray-700 bg-card'
-                          )}>
-                            <div className="font-medium text-xs truncate">
-                              {history.skillName || 'General Help'}
-                            </div>
-                            {history.class && (
-                              <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 truncate">
-                                {history.class.name}
+                <div className="space-y-2">
+                  <div className="relative h-20 overflow-visible">
+                    {/* Stack of conversation cards - max 4 visible. Selected is always front (bottom-left, top layer). */}
+                    {(() => {
+                      const first4 = conversationHistories.slice(0, 4)
+                      const selected = first4.find((h) => h.id === selectedHistoryId)
+                      const display = selected
+                        ? [selected, ...first4.filter((h) => h.id !== selected.id)]
+                        : first4
+                      return display.map((history, index) => {
+                        const isActive = selectedHistoryId === history.id
+                        const rightPeek = 8
+                        const topPeek = 6
+                        const rightOffset = index * rightPeek
+                        const topOffset = index * -topPeek
+                        const heightOffset = index * topPeek
+                        return (
+                          <div
+                            key={history.id}
+                            className="absolute cursor-pointer overflow-hidden"
+                            style={{
+                              left: `${rightOffset}px`,
+                              top: `${topOffset}px`,
+                              width: `calc(100% - ${rightOffset}px)`,
+                              height: `calc(100% - ${heightOffset}px)`,
+                              zIndex: isActive ? 50 : 4 - index,
+                            }}
+                            onClick={() => setIsHistoryDialogOpen(true)}
+                          >
+                            <div className={cn(
+                              'h-full rounded-lg border-2 p-2 transition-all hover:shadow-lg',
+                              isActive
+                                ? 'border-primary shadow-md bg-card'
+                                : 'border-gray-200 dark:border-gray-700 bg-card'
+                            )}>
+                              <div className="font-medium text-xs truncate">
+                                {history.skillName || 'General Help'}
                               </div>
-                            )}
-                            <div className="text-xs text-gray-400 dark:text-gray-500 mt-1">
-                              {new Date(history.updatedAt).toLocaleDateString()}
+                              {history.class && (
+                                <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 truncate">
+                                  {history.class.name}
+                                </div>
+                              )}
+                              <div className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                                {new Date(history.updatedAt).toLocaleDateString()}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      )
-                    })}
+                        )
+                      })
+                    })()}
                   </div>
                 </div>
               )}
@@ -660,7 +687,10 @@ What would you like to start with?`,
                             : 'bg-muted text-muted-foreground'
                         )}
                       >
-                        <div className="text-sm whitespace-pre-wrap">{message.content}</div>
+                        <AIMessageContentClient
+                          content={message.content}
+                          plain={message.role === 'user'}
+                        />
                       </div>
                     </div>
                   ))}

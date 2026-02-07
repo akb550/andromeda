@@ -11,16 +11,18 @@ import { ClassSelector } from '@/app/s/[classId]/dashboard/class-selector'
 
 interface ReviewDashboardProps {
   classId: string
-  classes: { 
+  classes: {
     id: string
     name: string
     subject: string
     period?: string | null
   }[]
   currentClassName: string
+  /** Review retention score from getReviewRetentionScore (same as dashboard stat). */
+  retentionScore: number | null
 }
 
-export function ReviewDashboard({ classId, classes, currentClassName }: ReviewDashboardProps) {
+export function ReviewDashboard({ classId, classes, currentClassName, retentionScore }: ReviewDashboardProps) {
   const [retentionStyle, setRetentionStyle] = useState('balanced')
 
   // Mock data for recommendations based on retention style
@@ -227,11 +229,15 @@ export function ReviewDashboard({ classId, classes, currentClassName }: ReviewDa
             </CardHeader>
             <CardContent>
               <div className="flex items-center justify-between mb-2">
-                <span className="text-3xl font-bold">84%</span>
-                <TrendingUp className="h-8 w-8 text-green-400" />
+                <span className="text-3xl font-bold">
+                  {retentionScore != null ? `${retentionScore}%` : '—'}
+                </span>
+                {retentionScore != null && <TrendingUp className="h-8 w-8 text-green-400" />}
               </div>
               <p className="text-sm text-indigo-200">
-                You're in the top 10% of your class for concept retention.
+                {retentionScore != null
+                  ? 'Percent of review items not overdue (on track).'
+                  : 'No review items yet.'}
               </p>
             </CardContent>
           </Card>

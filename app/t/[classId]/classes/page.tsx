@@ -4,7 +4,8 @@ import { prisma } from '@/lib/db'
 import Link from 'next/link'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { getAllAssignmentProgress, hasMissingWork } from '@/lib/assignment-utils'
+import { ClassInsightAI } from '@/components/class-insight-ai'
 
 export default async function TeacherClassesPage({
   params,
@@ -158,6 +159,41 @@ export default async function TeacherClassesPage({
     }
   })
 
+  // At-risk students: completion < 70%, accuracy < 60%, or missing work
+  const studentsAtRisk: Array<{
+    id: string
+    name: string
+    completionRate: number
+    averageAccuracy: number
+    missingWork: boolean
+  }> = []
+  for (const m of class_.memberships) {
+    const user = m.user
+    const progress = await getAllAssignmentProgress(user.id, class_.id)
+    const completed = progress.filter((p) => p.status === 'completed').length
+    const total = progress.length
+    const completionRate = total > 0 ? (completed / total) * 100 : 0
+    const averageAccuracy =
+      progress.length > 0
+        ? progress.reduce((sum, p) => sum + p.averageAccuracy, 0) / progress.length
+        : 0
+    const missing = await hasMissingWork(user.id, class_.id)
+    if (completionRate < 70 || averageAccuracy < 60 || missing) {
+      studentsAtRisk.push({
+        id: user.id,
+        name: user.name,
+        completionRate,
+        averageAccuracy: averageAccuracy * 100,
+        missingWork: missing,
+      })
+    }
+  }
+
+  const topClassIssues = [...skillMasteryData]
+    .filter((s) => s.mastery < 70)
+    .sort((a, b) => a.mastery - b.mastery)
+    .slice(0, 10)
+
   return (
     <main className="mx-auto max-w-7xl px-4 py-8">
       <div className="mb-8">
@@ -262,12 +298,36 @@ export default async function TeacherClassesPage({
           <div className="mb-6">
             <h3 className="mb-3 text-lg font-medium">At-Risk Students</h3>
             <Card>
-              <CardContent className="pt-6">
-                <Alert>
-                  <AlertDescription>
-                    At-risk student identification will be available soon with AI analysis.
-                  </AlertDescription>
-                </Alert>
+              <CardContent className="pt-6 space-y-4">
+                {studentsAtRisk.length > 0 ? (
+                  <>
+                    <div className="space-y-2">
+                      {studentsAtRisk.map((s) => (
+                        <div
+                          key={s.id}
+                          className="flex items-center justify-between rounded-lg border p-3"
+                        >
+                          <div>
+                            <p className="font-medium">{s.name}</p>
+                            <p className="text-sm text-muted-foreground">
+                              Completion: {Math.round(s.completionRate)}% · Accuracy: {Math.round(s.averageAccuracy)}%
+                              {s.missingWork && ' · Missing work'}
+                            </p>
+                          </div>
+                          <Link href={`/t/${params.classId}/roster/${s.id}`}>
+                            <Button variant="outline" size="sm">View details</Button>
+                          </Link>
+                        </div>
+                      ))}
+                    </div>
+                    <ClassInsightAI classId={params.classId} focus="atRisk" />
+                  </>
+                ) : (
+                  <>
+                    <p className="text-muted-foreground">No students currently at risk.</p>
+                    <ClassInsightAI classId={params.classId} focus="atRisk" />
+                  </>
+                )}
               </CardContent>
             </Card>
           </div>
@@ -276,12 +336,32 @@ export default async function TeacherClassesPage({
           <div>
             <h3 className="mb-3 text-lg font-medium">Top Class Issues</h3>
             <Card>
-              <CardContent className="pt-6">
-                <Alert>
-                  <AlertDescription>
-                    Class issue analysis will be available soon with AI insights.
-                  </AlertDescription>
-                </Alert>
+              <CardContent className="pt-6 space-y-4">
+                {topClassIssues.length > 0 ? (
+                  <>
+                    <div className="space-y-2">
+                      {topClassIssues.map(({ skill, mastery }) => (
+                        <div
+                          key={skill.id}
+                          className="flex items-center justify-between rounded-lg border p-3"
+                        >
+                          <span className="font-medium">{skill.name}</span>
+                          <span className={`text-sm font-medium ${
+                            mastery < 50 ? 'text-red-600' : 'text-yellow-600'
+                          }`}>
+                            {mastery}% mastery
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <ClassInsightAI classId={params.classId} focus="topIssues" />
+                  </>
+                ) : (
+                  <>
+                    <p className="text-muted-foreground">No major skill gaps identified yet.</p>
+                    <ClassInsightAI classId={params.classId} focus="topIssues" />
+                  </>
+                )}
               </CardContent>
             </Card>
           </div>

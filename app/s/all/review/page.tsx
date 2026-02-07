@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/session'
 import { prisma } from '@/lib/db'
+import { getReviewRetentionScore } from '@/lib/spaced-repetition'
 import { ReviewDashboard } from '@/app/s/[classId]/review/review-dashboard'
 
 export default async function AllClassesReviewPage() {
@@ -19,11 +20,14 @@ export default async function AllClassesReviewPage() {
 
   if (allClasses.length === 0) redirect('/classes')
 
+  const retentionScore = await getReviewRetentionScore(session.id)
+
   return (
-    <ReviewDashboard 
+    <ReviewDashboard
       classId="all"
       classes={allClasses}
       currentClassName="All Classes"
+      retentionScore={retentionScore}
     />
   )
 }

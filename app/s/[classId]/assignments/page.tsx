@@ -3,6 +3,7 @@ import { getSession } from '@/lib/session'
 import { prisma } from '@/lib/db'
 import { AssignmentsClient } from './assignments-client'
 import { ClassSelector } from '@/app/s/[classId]/dashboard/class-selector'
+import { MissingWorkPopup } from '@/components/missing-work-popup'
 import { AlertCircle } from 'lucide-react'
 
 export default async function StudentAssignmentsPage({
@@ -93,17 +94,30 @@ export default async function StudentAssignmentsPage({
         <h1 className="text-3xl font-bold">Assignments</h1>
         <div className="flex items-center gap-4">
           {missingWork.length > 0 && (
-            <div className="flex-shrink-0 bg-red-600 text-white px-6 py-3 rounded-lg shadow-lg border-2 border-red-700">
-              <div className="flex items-center gap-2">
-                <AlertCircle className="h-5 w-5" />
-                <div>
-                  <div className="font-semibold">Missing Work</div>
-                  <div className="text-sm opacity-90">
-                    {missingWork.length} {missingWork.length === 1 ? 'assignment' : 'assignments'} past due
+            <MissingWorkPopup
+              items={missingWork.map((a) => ({
+                id: a.id,
+                title: a.title,
+                dueAt: a.dueAt ? a.dueAt.toISOString() : null,
+                classId: params.classId,
+                className: class_.name,
+                questions: a.questions,
+              }))}
+              trigger={
+                <div className="flex-shrink-0 bg-red-600 text-white px-3 py-1.5 rounded-md shadow border border-red-700">
+                  <div className="flex items-center gap-1.5">
+                    <AlertCircle className="h-3.5 w-3.5" />
+                    <div>
+                      <div className="text-sm font-semibold">Missing Work</div>
+                      <div className="text-xs opacity-90">
+                        {missingWork.length} {missingWork.length === 1 ? 'assignment' : 'assignments'} past due
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </div>
+              }
+              triggerClassName="flex-shrink-0"
+            />
           )}
           <ClassSelector 
             classes={allClasses} 

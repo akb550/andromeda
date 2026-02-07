@@ -34,15 +34,6 @@ export default async function PracticeHistoryPage({
   }
 
   if (params.classId === 'all') {
-    const allClasses = await prisma.class.findMany({
-      where: {
-        memberships: {
-          some: { userId: session.id },
-        },
-      },
-      select: { id: true, name: true },
-    })
-
     const practiceSets = await getAllPracticeSets(session.id)
     const analytics = await getPracticeSetAnalytics(session.id)
 

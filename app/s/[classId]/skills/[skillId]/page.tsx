@@ -7,6 +7,7 @@ import { PracticeModeButton } from '@/components/practice-mode-button'
 import Link from 'next/link'
 import { calculateSkillPerformance } from '@/lib/performance-analytics'
 import { getTutorialsForSkill } from '@/lib/tutorials'
+import { LaTeXRenderer } from '@/components/create-assignment/latex-renderer'
 
 export default async function SkillDetailPage({
   params,
@@ -91,6 +92,7 @@ export default async function SkillDetailPage({
             defaultPracticeType="skill"
             skills={[{ id: skill.id, name: skill.name }]}
             defaultSkillId={skill.id}
+            defaultClassId={params.classId}
           />
         </div>
       </div>
@@ -192,7 +194,7 @@ export default async function SkillDetailPage({
                     <div className="mb-2 text-sm text-gray-600">
                       From: {question.assignment.title}
                     </div>
-                    <div className="text-gray-900">{question.prompt}</div>
+                    <div className="text-gray-900 [&_.katex]:text-inherit"><LaTeXRenderer content={question.prompt} /></div>
                     <div className="mt-2">
                       <Link href={`/s/${params.classId}/assignments/${question.assignment.id}`}>
                         <Button variant="outline" size="sm">

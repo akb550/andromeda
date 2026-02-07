@@ -1,60 +1,52 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { getSession } from '@/lib/session'
+import { chatWithAI, AIMessage, AIContext } from '@/lib/ai'
+import { prisma } from '@/lib/db'
 
-export async function POST(request: NextRequest) {
+export const maxDuration = 60; // Increase timeout to 60 seconds
+
+export async function POST(req: NextRequest) {
   try {
-    const body = await request.json()
+    const session = await getSession()
+    if (!session) {
+      return new NextResponse('Unauthorized', { status: 401 })
+    }
+
+    const body = await req.json()
     const { message, context, conversationHistory } = body
 
-    // TODO: Integrate with AI API (OpenAI, Anthropic, etc.)
-    // This is a placeholder that returns a mock response
-    // Replace this with actual AI API integration
+    if (!message) {
+      return new NextResponse('Message is required', { status: 400 })
+    }
+
+    // Build AI Context
+    const aiContext: AIContext = {
+      classId: context?.classId,
+      userId: session.id,
+      hasActiveHomework: false, // TODO: Check DB for active homework status
+      conceptOnlyMode: false,   // TODO: Add toggle for this in UI
+      skillName: context?.skillName,
+      skillDescription: context?.skillDescription,
+      subject: context?.subject,
+      classGuidance: undefined // TODO: Fetch from class settings
+    }
     
-    // Example structure for future AI API call:
-    // const systemPrompt = `You are a helpful teaching assistant helping a student learn ${context?.subject || 'math'}. 
-    // ${context?.skillName ? `The student is currently working on: ${context.skillName}. ${context?.skillDescription ? `Description: ${context.skillDescription}` : ''}` : ''}
-    // 
-    // Your role is to:
-    // - Explain concepts clearly and at an appropriate level
-    // - Provide step-by-step guidance without giving away answers
-    // - Use examples and analogies to help understanding
-    // - Encourage the student to think through problems
-    // - Help identify and correct misconceptions
-    // 
-    // Be encouraging, patient, and educational. Guide the student to learn, don't just give answers.`
-    //
-    // const response = await fetch('https://api.openai.com/v1/chat/completions', {
-    //   method: 'POST',
-    //   headers: {
-    //     'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
-    //     'Content-Type': 'application/json',
-    //   },
-    //   body: JSON.stringify({
-    //     model: 'gpt-4',
-    //     messages: [
-    //       { role: 'system', content: systemPrompt },
-    //       ...conversationHistory.map(m => ({ role: m.role, content: m.content })),
-    //       { role: 'user', content: message }
-    //     ],
-    //     temperature: 0.7,
-    //   }),
-    // })
+    // Construct message history for AI
+    // We limit history to keep context window manageable
+    const history: AIMessage[] = (conversationHistory || []).map((msg: any) => ({
+      role: msg.role === 'user' ? 'user' : 'assistant',
+      content: msg.content
+    }))
 
-    // For now, return a placeholder response
-    const placeholderResponse = `I understand you're asking about "${message}". 
+    // Add current message
+    history.push({ role: 'user', content: message })
 
-This is a placeholder response. Once the AI API is integrated, I'll be able to provide detailed explanations, step-by-step guidance, and personalized help based on your learning context.
+    // Get response from AI
+    const response = await chatWithAI(history, aiContext)
 
-${context?.skillName ? `I can see you're working on **${context.skillName}**. ${context?.skillDescription ? `This topic involves: ${context.skillDescription}. ` : ''}When the AI is connected, I'll be able to give you specific help with this skill!` : ''}`
-
-    return NextResponse.json({
-      response: placeholderResponse,
-    })
+    return NextResponse.json({ response })
   } catch (error) {
-    console.error('Error in AI assistant API:', error)
-    return NextResponse.json(
-      { error: 'Failed to process request' },
-      { status: 500 }
-    )
+    console.error('Error in AI Assistant API:', error)
+    return new NextResponse('Internal Server Error', { status: 500 })
   }
 }
-

@@ -48,12 +48,18 @@ export function PracticeModeButton({
 }: PracticeModeButtonProps) {
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
+  const [isNavigating, setIsNavigating] = useState(false)
   const [practiceType, setPracticeType] = useState<string>(defaultPracticeType)
-  const [selectedClassId, setSelectedClassId] = useState(defaultClassId || (classes.length > 0 ? classes[0].id : ''))
+  // Initialize selectedClassId - prioritize defaultClassId for personalized practice
+  const [selectedClassId, setSelectedClassId] = useState(
+    defaultClassId || (classes.length > 0 ? classes[0].id : '')
+  )
   const [selectedSkillId, setSelectedSkillId] = useState(defaultSkillId || (skills.length > 0 ? skills[0].id : ''))
   const [questionCount, setQuestionCount] = useState('10')
 
   const handleStartPractice = () => {
+    // Prevent multiple clicks
+    if (isNavigating) return
     // Construct query parameters
     const params = new URLSearchParams()
     params.set('mode', 'infinite')
@@ -66,36 +72,31 @@ export function PracticeModeButton({
       params.set('targetId', selectedSkillId)
     }
 
-    // Determine the base path. If we have a selected class ID, use it.
-    // Otherwise, we might need a fallback or use the first available class.
-    // For now, let's assume we can use the selectedClassId if available, or defaultClassId, or just 'all' if appropriate/supported.
-    // Ideally, the practice page is under /s/[classId]/practice.
+    // Determine the target class ID for the route
+    // Priority: defaultClassId (current context) > selectedClassId > first class in list
+    let targetClassId = defaultClassId || selectedClassId
     
-    let targetClassId = selectedClassId
-    if (!targetClassId && defaultClassId) {
-        targetClassId = defaultClassId
+    // For "personalized" practice, always use defaultClassId if available (current class context)
+    if (practiceType === 'personalized' && defaultClassId) {
+      targetClassId = defaultClassId
     }
-    // If still no class ID (e.g. practicing a skill from a global context), we might need to handle that.
-    // But for now, let's assume we're in a class context or can route to one.
-    // If practicing a specific skill, we might want to route to the class that skill belongs to if known, or just the current context.
     
-    // Fallback logic: if no specific class is selected/available, we might need to rely on the current page's context if this button is used there.
-    // But this component is generic.
-    
-    // If we can't determine a class ID, we might need to error or use a placeholder.
-    // However, the practice page route requires [classId].
-    // Let's assume we use the passed defaultClassId or the first class in the list as the "context" for the URL.
+    // Fallback: use first class if available
     if (!targetClassId && classes.length > 0) {
-        targetClassId = classes[0].id
+      targetClassId = classes[0].id
     }
 
     if (targetClassId) {
-        router.push(`/s/${targetClassId}/practice?${params.toString()}`)
-        setIsOpen(false)
+      setIsNavigating(true)
+      // Include sessionId in URL if we're resuming (would need to be passed as prop)
+      router.push(`/s/${targetClassId}/practice?${params.toString()}`)
+      setIsOpen(false)
+      // Reset navigation state after a delay (in case navigation fails)
+      setTimeout(() => setIsNavigating(false), 3000)
     } else {
-        // Handle case where no class ID is available (shouldn't happen in current usage)
-        console.error("No class ID available for practice route")
-        alert("Please select a class to start practice.")
+      // Handle case where no class ID is available
+      console.error("No class ID available for practice route")
+      alert("Please select a class to start practice.")
     }
   }
 
@@ -219,8 +220,8 @@ export function PracticeModeButton({
         </div>
 
         <DialogFooter>
-          <Button onClick={handleStartPractice} className="w-full">
-            Start Practice
+          <Button onClick={handleStartPractice} className="w-full" disabled={isNavigating}>
+            {isNavigating ? 'Starting...' : 'Start Practice'}
           </Button>
         </DialogFooter>
       </DialogContent>

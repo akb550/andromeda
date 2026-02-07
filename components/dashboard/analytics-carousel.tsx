@@ -4,9 +4,10 @@ import { useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { AnalyticsLineChart, AnalyticsBarChart } from './analytics-charts'
+import type { ValueFormat } from './analytics-charts'
 
 type ChartType = 'line' | 'bar'
-type ValueFormat = 'percent' | 'count'
 
 export type AnalyticsChartSpec = {
   key: string
@@ -15,6 +16,7 @@ export type AnalyticsChartSpec = {
   type: ChartType
   values: number[]
   valueFormat: ValueFormat
+  labels?: string[]
 }
 
 function clamp01(n: number) {
@@ -106,8 +108,20 @@ export function AnalyticsCarousel({ charts }: { charts: AnalyticsChartSpec[] }) 
         </div>
       </div>
 
-      <div className="mt-3 h-28 w-full">
-        {chart.type === 'line' ? <LineChart values={chart.values} /> : <BarChart values={chart.values} />}
+      <div className="mt-3 w-full">
+        {chart.type === 'line' ? (
+          <AnalyticsLineChart
+            values={chart.values}
+            labels={chart.labels}
+            valueFormat={chart.valueFormat}
+          />
+        ) : (
+          <AnalyticsBarChart
+            values={chart.values}
+            labels={chart.labels}
+            valueFormat={chart.valueFormat}
+          />
+        )}
       </div>
 
       {count > 1 && (
@@ -118,7 +132,7 @@ export function AnalyticsCarousel({ charts }: { charts: AnalyticsChartSpec[] }) 
               type="button"
               className={cn(
                 'h-1.5 w-1.5 rounded-full transition-colors',
-                i === idx ? 'bg-slate-900' : 'bg-slate-300'
+                i === idx ? 'bg-primary' : 'bg-muted-foreground/40'
               )}
               aria-label={`Select ${c.title}`}
               onClick={() => setIdx(i)}
@@ -129,59 +143,4 @@ export function AnalyticsCarousel({ charts }: { charts: AnalyticsChartSpec[] }) 
     </div>
   )
 }
-
-function LineChart({ values }: { values: number[] }) {
-  const normalized = values.map((v) => clamp01(v))
-  const n = normalized.length
-  const points = normalized
-    .map((v, i) => {
-      const x = n <= 1 ? 0 : (i / (n - 1)) * 100
-      const y = 100 - v * 100
-      return `${x},${y}`
-    })
-    .join(' ')
-
-  const area = `${points} 100,100 0,100`
-
-  return (
-    <svg viewBox="0 0 100 100" className="h-full w-full" preserveAspectRatio="none">
-      <defs>
-        <linearGradient id="ac_fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="rgba(15,23,42,0.18)" />
-          <stop offset="100%" stopColor="rgba(15,23,42,0.02)" />
-        </linearGradient>
-      </defs>
-      <polygon points={area} fill="url(#ac_fill)" />
-      <polyline
-        points={points}
-        fill="none"
-        stroke="rgb(15,23,42)"
-        strokeWidth="3.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
-function BarChart({ values }: { values: number[] }) {
-  const max = Math.max(1, ...values.map((v) => (Number.isFinite(v) ? v : 0)))
-  return (
-    <div className="flex h-full items-end gap-1.5">
-      {values.map((v, i) => {
-        const h = Math.round((Math.max(0, v) / max) * 100)
-        return (
-          <div key={i} className="flex-1">
-            <div
-              className="w-full rounded-sm bg-slate-900/80"
-              style={{ height: `${Math.max(6, h)}%` }}
-              title={`${Math.round(v)}`}
-            />
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
 

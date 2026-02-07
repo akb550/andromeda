@@ -6,6 +6,8 @@
 import { prisma } from './db'
 import { calculateSkillPerformance, getWeakSkills, type SkillPerformance } from './performance-analytics'
 import { generateQuestionFromTemplate } from './question-templates'
+import { getPersonalizationProfile, type LearningStyle } from './ai/learning-style-detector'
+import { callAI, generateCacheKey } from './ai/service'
 
 export interface PersonalizationConfig {
   minQuestionsPerSkill?: number
@@ -96,7 +98,7 @@ export async function generatePersonalizedSet(
     const skill = await prisma.skill.findUnique({ where: { id: weakSkill.skillId } })
     if (skill) {
       const difficulty = finalConfig.difficultyAdjustment === 'auto' 
-        ? calculateAdaptiveDifficulty(weakSkill.accuracy, finalConfig.baseDifficulty)
+        ? await calculateAdaptiveDifficulty(weakSkill.accuracy, finalConfig.baseDifficulty, userId, weakSkill.skillId, classId)
         : finalConfig.baseDifficulty
 
       skillsToPractice.set(weakSkill.skillId, {
@@ -259,9 +261,60 @@ export async function generatePersonalizedSet(
 }
 
 /**
- * Calculate adaptive difficulty based on performance
+ * Calculate adaptive difficulty based on performance and AI-powered ZPD
  */
-function calculateAdaptiveDifficulty(
+async function calculateAdaptiveDifficulty(
+  accuracy: number,
+  baseDifficulty: number,
+  userId: string,
+  skillId: string,
+  classId?: string
+): Promise<number> {
+  // Get learning style profile for ZPD
+  try {
+    const profile = await getPersonalizationProfile(userId, classId)
+    const zpdLevel = profile.difficultyPreference || baseDifficulty
+
+    // Use AI to refine difficulty within ZPD
+    const cacheKey = generateCacheKey('zpd-difficulty', { userId, skillId, accuracy, zpdLevel })
+    const aiDifficulty = await callAI<{ optimalDifficulty: number }>(
+      [
+        {
+          role: 'system',
+          content: 'You are an expert in Zone of Proximal Development (ZPD). Determine optimal difficulty for a student.',
+        },
+        {
+          role: 'user',
+          content: `Student accuracy: ${(accuracy * 100).toFixed(1)}%
+Current ZPD level: ${zpdLevel}
+Base difficulty: ${baseDifficulty}
+
+Determine optimal difficulty (1-5) that challenges but doesn't frustrate. Return JSON with "optimalDifficulty".`,
+        },
+      ],
+      {
+        model: 'gpt-4o-mini',
+        responseFormat: { type: 'json_object' },
+        cacheKey,
+        cacheTTL: 3600,
+      }
+    ).catch(() => null)
+
+    if (aiDifficulty) {
+      return Math.max(1, Math.min(5, aiDifficulty.optimalDifficulty))
+    }
+  } catch (error) {
+    console.error('Error calculating AI difficulty:', error)
+  }
+
+  // Fallback to rule-based
+  return calculateRuleBasedDifficulty(accuracy, baseDifficulty)
+}
+
+/**
+ * Rule-based difficulty calculation (fallback)
+ */
+function calculateRuleBasedDifficulty(
   accuracy: number,
   baseDifficulty: number
 ): number {
@@ -275,6 +328,96 @@ function calculateAdaptiveDifficulty(
     return Math.min(5, baseDifficulty + 1) // Harder
   }
   return baseDifficulty
+}
+
+/**
+ * Get optimal learning path using AI
+ */
+export async function getOptimalLearningPath(
+  userId: string,
+  classId: string,
+  targetSkillIds?: string[]
+): Promise<Array<{ skillId: string; skillName: string; order: number; reason: string }>> {
+  // Get skill dependencies
+  const allSkills = await prisma.skill.findMany({
+    where: {
+      ...(targetSkillIds && { id: { in: targetSkillIds } }),
+      subject: {
+        in: await prisma.class.findUnique({ where: { id: classId } }).then((c) => c ? [c.subject] : []),
+      },
+    },
+    include: {
+      prerequisites: {
+        include: {
+          prerequisite: true,
+        },
+      },
+    },
+  })
+
+  // Get student performance
+  const performance = await calculateSkillPerformance(userId, classId)
+
+  // Use AI to determine optimal path
+  const prompt = `Determine optimal learning path for a student.
+
+Skills to learn:
+${allSkills.map((s) => 
+  `- ${s.name} (ID: ${s.id})${s.prerequisites.length > 0 ? ` - Prerequisites: ${s.prerequisites.map((p) => p.prerequisite.name).join(', ')}` : ''}`
+).join('\n')}
+
+Student Performance:
+${performance.map((p) => 
+  `- ${p.skillName}: ${(p.accuracy * 100).toFixed(1)}% accuracy, ${p.masteryLevel}`
+).join('\n')}
+
+Return JSON array of skills in optimal learning order. Each item should have:
+- skillId: The skill ID
+- skillName: The skill name
+- order: Learning order (1, 2, 3, ...)
+- reason: Why this order is optimal`
+
+  try {
+    const path = await callAI<Array<{ skillId: string; skillName: string; order: number; reason: string }>>(
+      [
+        {
+          role: 'system',
+          content: 'You are an expert curriculum designer. Determine optimal learning sequences based on prerequisites and student performance.',
+        },
+        {
+          role: 'user',
+          content: prompt,
+        },
+      ],
+      {
+        model: 'gpt-4o',
+        responseFormat: { type: 'json_object' },
+        cacheKey: generateCacheKey('learning-path', { userId, classId, skillIds: targetSkillIds }),
+        cacheTTL: 7200, // 2 hours
+      }
+    )
+
+    // Handle both array and object with array property
+    const pathArray = Array.isArray(path) ? path : (path as any).path || []
+    return pathArray.sort((a, b) => a.order - b.order)
+  } catch (error) {
+    console.error('Error getting learning path:', error)
+    // Fallback: sort by prerequisites
+    return allSkills
+      .sort((a, b) => {
+        const aHasPrereq = a.prerequisites.length > 0
+        const bHasPrereq = b.prerequisites.length > 0
+        if (aHasPrereq && !bHasPrereq) return 1
+        if (!aHasPrereq && bHasPrereq) return -1
+        return 0
+      })
+      .map((s, i) => ({
+        skillId: s.id,
+        skillName: s.name,
+        order: i + 1,
+        reason: 'Prerequisite-based ordering',
+      }))
+  }
 }
 
 

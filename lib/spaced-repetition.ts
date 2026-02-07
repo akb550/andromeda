@@ -292,4 +292,59 @@ export async function getReviewStatistics(
   return { due, upcoming, total }
 }
 
+/**
+ * Review retention score (% of items not overdue).
+ * Enhanced with AI-powered retention prediction.
+ * Same metric used on the review page "Retention Score" card.
+ */
+export async function getReviewRetentionScore(
+  userId: string,
+  classId?: string
+): Promise<number | null> {
+  const { due, total } = await getReviewStatistics(userId, classId)
+  if (total === 0) return null
+
+  // Base score from spaced repetition schedule
+  const baseScore = Math.round((1 - due / total) * 100)
+
+  // Enhance with AI retention prediction if available
+  try {
+    const { predictRetentionForSkills } = await import('./ai/retention-predictor')
+    
+    // Get skills from spaced repetition items
+    const items = await prisma.spacedRepetitionItem.findMany({
+      where: {
+        userId,
+        ...(classId && { classId }),
+      },
+      select: { skillId: true },
+      distinct: ['skillId'],
+      take: 10, // Limit to top 10 skills for performance
+    })
+
+    if (items.length > 0) {
+      const skillIds = items.map((item) => item.skillId)
+      const predictions = await predictRetentionForSkills(userId, skillIds, classId)
+
+      // Calculate weighted average retention score
+      let totalRetention = 0
+      let count = 0
+      for (const [_, prediction] of predictions) {
+        totalRetention += prediction.retentionScore * prediction.confidence
+        count += prediction.confidence
+      }
+
+      if (count > 0) {
+        const aiScore = totalRetention / count
+        // Blend base score (70%) with AI prediction (30%)
+        return Math.round(baseScore * 0.7 + aiScore * 0.3)
+      }
+    }
+  } catch (error) {
+    // If AI prediction fails, fall back to base score
+    console.error('Error getting AI retention prediction:', error)
+  }
+
+  return baseScore
+}
 

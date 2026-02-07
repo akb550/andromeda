@@ -29,7 +29,7 @@ export default async function ClassesPage() {
     // Automatically redirect
     if (classes.length > 0) {
       if (session.role === 'TEACHER') {
-        redirect(`/t/${classes[0].id}/dashboard`)
+        redirect('/t/all/dashboard')
       } else {
         // Students go to "All Classes" view by default
         redirect('/s/all/dashboard')

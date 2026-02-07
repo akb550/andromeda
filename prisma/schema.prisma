@@ -19,15 +19,18 @@ model User {
   updatedAt DateTime @updatedAt
 
   // Relations
-  classes          Class[]
-  classMemberships ClassMembership[]
+  classes           Class[]
+  classMemberships  ClassMembership[]
+  assignmentDrafts  AssignmentDraft[]
   attempts         Attempt[]
   personalizedSets PersonalizedSet[]
+  infinitePracticeSessions InfinitePracticeSession[]
   teacherMessages  TeacherMessage[]
   focusConcepts    FocusConcept[]
   spacedRepetitionItems SpacedRepetitionItem[]
   teachingAssistantConversations TeachingAssistantConversation[]
   tutorialProgress UserTutorialProgress[]
+  personalizationProfiles AIPersonalizationProfile[]
 }
 
 model Class {
@@ -45,7 +48,9 @@ model Class {
   teacher            User                @relation(fields: [teacherId], references: [id], onDelete: Cascade)
   memberships        ClassMembership[]
   assignments        Assignment[]
+  assignmentDrafts   AssignmentDraft[]
   personalizedSets   PersonalizedSet[]
+  infinitePracticeSessions InfinitePracticeSession[]
   lessonTags         LessonTag[]
   teacherMessages    TeacherMessage[]
   aiOfficeHoursSettings AIOfficeHoursSettings?
@@ -88,6 +93,9 @@ model Skill {
   focusConcepts           FocusConcept[]
   spacedRepetitionItems    SpacedRepetitionItem[]
   tutorials               Tutorial[]
+  tutorialCache           AITutorialCache[]
+  prerequisites           SkillDependency[] @relation("SkillPrerequisites")
+  dependencies            SkillDependency[] @relation("SkillDependencies")
 
   @@unique([subject, name])
   @@index([subject])
@@ -173,6 +181,28 @@ model Attempt {
   @@index([assignmentId])
   @@index([userId, assignmentId])
   @@index([mistakeType])
+}
+
+model InfinitePracticeSession {
+  id              String   @id @default(cuid())
+  userId          String   @db.Uuid
+  classId         String
+  skillIds        String   @db.Text // JSON array of skill IDs
+  questions       String   @db.Text // JSON array of generated questions
+  currentIndex    Int      @default(0)
+  completedCount  Int      @default(0)
+  performanceHistory String? @db.Text // JSON array of performance records
+  currentDifficulty Float  @default(3.0)
+  status          String   @default("ACTIVE") // ACTIVE, COMPLETED, ABANDONED
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  expiresAt       DateTime // Session expires after 24 hours
+
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  class           Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@index([userId, classId, status])
+  @@index([expiresAt])
 }
 
 model PersonalizedSet {
@@ -383,4 +413,85 @@ model UserTutorialProgress {
 
   @@unique([userId, tutorialId])
   @@index([userId])
+}
+
+model AIGeneratedQuestion {
+  id        String   @id @default(cuid())
+  cacheKey  String   @unique
+  content   String   @db.Text // JSON string
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([cacheKey])
+  @@index([expiresAt])
+}
+
+model AIPersonalizationProfile {
+  id              String   @id @default(cuid())
+  userId          String   @db.Uuid
+  classId         String?
+  learningStyle   String?  // JSON string
+  difficultyPreference Float? // 1-5
+  zpdLevel        Float?   // Zone of Proximal Development level
+  preferences     String?  @db.Text // JSON string
+  updatedAt       DateTime @updatedAt
+  createdAt       DateTime @default(now())
+
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, classId])
+  @@index([userId])
+  @@index([classId])
+}
+
+model AITutorialCache {
+  id          String   @id @default(cuid())
+  skillId     String
+  learningStyle String? // Optional learning style variant
+  content     String   @db.Text // JSON string
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  skill       Skill    @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([skillId, learningStyle])
+  @@index([skillId])
+  @@index([expiresAt])
+}
+
+model AssignmentDraft {
+  id               String   @id @default(cuid())
+  teacherId        String   @db.Uuid
+  classId          String
+  title            String   @default("")
+  dueAt            DateTime?
+  estimatedMinutes Int      @default(30)
+  questions        String   @db.Text // JSON array of AssignmentQuestion
+  sourceFiles      String   @default("[]") @db.Text // JSON
+  assignedClassIds String   @default("[]") @db.Text // JSON array of class IDs
+  allowCalculator  Boolean  @default(true)
+  allowNotes       Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  teacher User  @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  class   Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@index([teacherId])
+  @@index([classId])
+}
+
+model SkillDependency {
+  id            String   @id @default(cuid())
+  skillId       String
+  prerequisiteId String
+  strength      Float    @default(1.0) // How strong the dependency is (0-1)
+  createdAt     DateTime @default(now())
+
+  skill         Skill    @relation("SkillPrerequisites", fields: [skillId], references: [id], onDelete: Cascade)
+  prerequisite  Skill    @relation("SkillDependencies", fields: [prerequisiteId], references: [id], onDelete: Cascade)
+
+  @@unique([skillId, prerequisiteId])
+  @@index([skillId])
+  @@index([prerequisiteId])
 }

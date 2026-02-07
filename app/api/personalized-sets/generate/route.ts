@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSession } from '@/lib/session'
 import { prisma } from '@/lib/db'
 import { generateQuestionFromTemplate } from '@/lib/question-templates'
+import { generatePracticeQuestionsForSkills } from '@/lib/ai/practice-generator'
 
 const MASTERY_THRESHOLD = 0.7 // 70%
 const QUESTIONS_PER_SKILL = 5
@@ -100,27 +101,58 @@ export async function POST(request: NextRequest) {
         where: { setId: existingSet.id },
       })
 
-      // Generate questions for weak skills
-      const items = []
-      for (const skill of skills) {
-        for (let i = 0; i < QUESTIONS_PER_SKILL; i++) {
-          const question = generateQuestionFromTemplate(
-            skill.name,
-            skill.subject,
-            3 // Medium difficulty
-          )
+      // Generate questions using AI (with fallback to templates)
+      const skillIds = skills.map((s) => s.id)
+      let aiQuestions: any[] = []
+      
+      try {
+        aiQuestions = await generatePracticeQuestionsForSkills(
+          session.id,
+          classId,
+          skillIds,
+          QUESTIONS_PER_SKILL
+        )
+      } catch (error) {
+        console.error('AI question generation failed, falling back to templates:', error)
+      }
 
-          if (question) {
-            const item = await prisma.personalizedSetItem.create({
-              data: {
-                setId: existingSet.id,
-                skillId: skill.id,
-                questionPrompt: question.prompt,
-                answerKey: JSON.stringify(question.answerKey),
-                difficulty: 3,
-              },
-            })
-            items.push(item)
+      const items = []
+      if (aiQuestions.length > 0) {
+        // Use AI-generated questions
+        for (const question of aiQuestions) {
+          const item = await prisma.personalizedSetItem.create({
+            data: {
+              setId: existingSet.id,
+              skillId: question.skillId,
+              questionPrompt: question.prompt,
+              answerKey: JSON.stringify(question.answerKey),
+              difficulty: question.difficulty || 3,
+            },
+          })
+          items.push(item)
+        }
+      } else {
+        // Fallback to template-based generation
+        for (const skill of skills) {
+          for (let i = 0; i < QUESTIONS_PER_SKILL; i++) {
+            const question = generateQuestionFromTemplate(
+              skill.name,
+              skill.subject,
+              3 // Medium difficulty
+            )
+
+            if (question) {
+              const item = await prisma.personalizedSetItem.create({
+                data: {
+                  setId: existingSet.id,
+                  skillId: skill.id,
+                  questionPrompt: question.prompt,
+                  answerKey: JSON.stringify(question.answerKey),
+                  difficulty: 3,
+                },
+              })
+              items.push(item)
+            }
           }
         }
       }
@@ -138,27 +170,58 @@ export async function POST(request: NextRequest) {
       },
     })
 
-    // Generate questions for weak skills
-    const items = []
-    for (const skill of skills) {
-      for (let i = 0; i < QUESTIONS_PER_SKILL; i++) {
-        const question = generateQuestionFromTemplate(
-          skill.name,
-          skill.subject,
-          3
-        )
+    // Generate questions using AI (with fallback to templates)
+    const skillIds = skills.map((s) => s.id)
+    let aiQuestions: any[] = []
+    
+    try {
+      aiQuestions = await generatePracticeQuestionsForSkills(
+        session.id,
+        classId,
+        skillIds,
+        QUESTIONS_PER_SKILL
+      )
+    } catch (error) {
+      console.error('AI question generation failed, falling back to templates:', error)
+    }
 
-        if (question) {
-          const item = await prisma.personalizedSetItem.create({
-            data: {
-              setId: personalizedSet.id,
-              skillId: skill.id,
-              questionPrompt: question.prompt,
-              answerKey: JSON.stringify(question.answerKey),
-              difficulty: 3,
-            },
-          })
-          items.push(item)
+    const items = []
+    if (aiQuestions.length > 0) {
+      // Use AI-generated questions
+      for (const question of aiQuestions) {
+        const item = await prisma.personalizedSetItem.create({
+          data: {
+            setId: personalizedSet.id,
+            skillId: question.skillId,
+            questionPrompt: question.prompt,
+            answerKey: JSON.stringify(question.answerKey),
+            difficulty: question.difficulty || 3,
+          },
+        })
+        items.push(item)
+      }
+    } else {
+      // Fallback to template-based generation
+      for (const skill of skills) {
+        for (let i = 0; i < QUESTIONS_PER_SKILL; i++) {
+          const question = generateQuestionFromTemplate(
+            skill.name,
+            skill.subject,
+            3
+          )
+
+          if (question) {
+            const item = await prisma.personalizedSetItem.create({
+              data: {
+                setId: personalizedSet.id,
+                skillId: skill.id,
+                questionPrompt: question.prompt,
+                answerKey: JSON.stringify(question.answerKey),
+                difficulty: 3,
+              },
+            })
+            items.push(item)
+          }
         }
       }
     }

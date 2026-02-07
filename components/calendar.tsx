@@ -16,9 +16,11 @@ interface CalendarEvent {
 interface CalendarProps {
   events: CalendarEvent[]
   onDateClick?: (date: Date) => void
+  /** Base path for assignment links: 's' for student, 't' for teacher */
+  linkBase?: 's' | 't'
 }
 
-export function Calendar({ events, onDateClick }: CalendarProps) {
+export function Calendar({ events, onDateClick, linkBase = 's' }: CalendarProps) {
   const [currentWeekStart, setCurrentWeekStart] = useState(() => {
     const today = new Date()
     const dayOfWeek = today.getDay()
@@ -168,7 +170,7 @@ export function Calendar({ events, onDateClick }: CalendarProps) {
                   dayEvents.map((event, idx) => (
                     <Link
                       key={idx}
-                      href={`/s/${event.classId}/assignments/${event.assignmentId}`}
+                      href={`/${linkBase}/${event.classId}/assignments/${event.assignmentId}`}
                       className="block"
                     >
                       <div className="text-xs hover:underline bg-card text-card-foreground rounded px-2 py-1.5 border border-gray-200 dark:border-gray-700 break-words">

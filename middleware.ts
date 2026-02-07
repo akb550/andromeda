@@ -34,7 +34,7 @@ export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname
 
   // Public routes
-  if (path === '/' || path === '/login' || path === '/signup') {
+  if (path === '/' || path === '/login' || path === '/signup' || path.startsWith('/demo/')) {
     return supabaseResponse
   }
 

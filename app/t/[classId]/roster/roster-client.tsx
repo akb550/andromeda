@@ -13,7 +13,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
+import Link from 'next/link'
 import { Copy, Check } from 'lucide-react'
+import { TeacherClassSelector } from '@/app/t/[classId]/dashboard/teacher-class-selector'
 
 interface User {
   id: string
@@ -33,7 +35,25 @@ interface Class {
   memberships: Membership[]
 }
 
-export function RosterClient({ class_ }: { class_: Class }) {
+interface RosterClientProps {
+  class_: Class
+  allClasses: Array<{ id: string; name: string; subject: string; period?: string | null }>
+  currentClassId: string
+  currentClassName: string
+  currentClassSubject: string
+  currentClassPeriod?: string | null
+  pageType: 'roster'
+}
+
+export function RosterClient({
+  class_,
+  allClasses,
+  currentClassId,
+  currentClassName,
+  currentClassSubject,
+  currentClassPeriod,
+  pageType,
+}: RosterClientProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<User[]>([])
   const [loading, setLoading] = useState(false)
@@ -88,11 +108,19 @@ export function RosterClient({ class_ }: { class_: Class }) {
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8">
-      <div className="mb-8 flex items-center justify-between">
+      <div className="mb-8 flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-3xl font-bold">{class_.name} - Roster</h1>
         </div>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <TeacherClassSelector
+            classes={allClasses}
+            currentClassId={currentClassId}
+            currentClassName={currentClassName}
+            currentClassSubject={currentClassSubject}
+            currentClassPeriod={currentClassPeriod}
+            pageType={pageType}
+          />
           <Button onClick={handleCopyJoinCode} variant="outline">
             {copied ? (
               <>
@@ -166,15 +194,19 @@ export function RosterClient({ class_ }: { class_: Class }) {
           ) : (
             <div className="space-y-2">
               {students.map((student) => (
-                <div
+                <Link
                   key={student.id}
-                  className="flex items-center justify-between rounded-xl border p-3"
+                  href={`/t/${class_.id}/roster/${student.id}`}
+                  className="block"
                 >
-                  <div>
-                    <div className="font-medium">{student.name}</div>
-                    <div className="text-sm text-gray-600">{student.email}</div>
+                  <div className="flex items-center justify-between rounded-xl border p-3 hover:border-primary transition-colors">
+                    <div>
+                      <div className="font-medium">{student.name}</div>
+                      <div className="text-sm text-gray-600">{student.email}</div>
+                    </div>
+                    <span className="text-sm text-muted-foreground">View details →</span>
                   </div>
-                </div>
+                </Link>
               ))}
             </div>
           )}

@@ -12,6 +12,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { RadialProgress } from '@/components/ui/radial-progress'
 import { DrawingCanvas } from '@/components/ui/drawing-canvas'
+import { LaTeXRenderer } from '@/components/create-assignment/latex-renderer'
 
 interface Question {
   id: string
@@ -251,7 +252,9 @@ export function HomeworkPlayer({
         {/* Question Card */}
         <Card className="h-full">
           <CardHeader>
-            <CardTitle className="text-lg">{question.prompt}</CardTitle>
+            <CardTitle className="text-lg [&_.katex]:text-inherit">
+              <LaTeXRenderer content={question.prompt} />
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {question.type === 'MCQ' && question.choices && (
@@ -259,8 +262,8 @@ export function HomeworkPlayer({
                 {JSON.parse(question.choices).map((choice: string, idx: number) => (
                   <div key={idx} className="flex items-center space-x-2">
                     <RadioGroupItem value={choice} id={`choice-${idx}`} />
-                    <Label htmlFor={`choice-${idx}`} className="cursor-pointer">
-                      {choice}
+                    <Label htmlFor={`choice-${idx}`} className="cursor-pointer [&_.katex]:text-inherit">
+                      <LaTeXRenderer content={choice} />
                     </Label>
                   </div>
                 ))}

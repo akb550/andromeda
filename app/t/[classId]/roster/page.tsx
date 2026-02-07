@@ -11,30 +11,48 @@ export default async function RosterPage({
   const session = await getSession()
   if (!session) redirect('/login')
 
-  const class_ = await prisma.class.findUnique({
-    where: { id: params.classId },
-    include: {
-      memberships: {
-        include: {
-          user: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
+  const [class_, allClasses] = await Promise.all([
+    prisma.class.findUnique({
+      where: { id: params.classId },
+      include: {
+        memberships: {
+          where: { roleInClass: 'STUDENT' },
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
+            },
+          },
+          orderBy: {
+            user: {
+              name: 'asc',
             },
           },
         },
-        orderBy: {
-          user: {
-            name: 'asc',
-          },
-        },
       },
-    },
-  })
+    }),
+    prisma.class.findMany({
+      where: { teacherId: session.id },
+      select: { id: true, name: true, subject: true, period: true },
+      orderBy: { name: 'asc' },
+    }),
+  ])
 
   if (!class_) redirect('/classes')
 
-  return <RosterClient class_={class_} />
+  return (
+    <RosterClient
+      class_={class_}
+      allClasses={allClasses}
+      currentClassId={params.classId}
+      currentClassName={class_.name}
+      currentClassSubject={class_.subject}
+      currentClassPeriod={class_.period}
+      pageType="roster"
+    />
+  )
 }
 

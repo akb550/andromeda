@@ -332,4 +332,124 @@ export async function getImprovementRate(
   return trend.map((t) => t.accuracy)
 }
 
+/**
+ * Teacher: Get class-wide accuracy trend (weekly snapshots)
+ */
+export async function getClassAccuracyTrend(
+  classId: string,
+  weeks: number = 4
+): Promise<{ timestamp: Date; accuracy: number }[]> {
+  const snapshots: { timestamp: Date; accuracy: number }[] = []
+  const now = new Date()
+
+  for (let i = weeks - 1; i >= 0; i--) {
+    const endDate = new Date(now)
+    endDate.setDate(endDate.getDate() - i * 7)
+    const startDate = new Date(endDate)
+    startDate.setDate(startDate.getDate() - 7)
+
+    const attempts = await prisma.attempt.findMany({
+      where: {
+        assignment: { classId },
+        submittedAt: { gte: startDate, lte: endDate },
+      },
+    })
+
+    const correct = attempts.filter((a) => a.isCorrect).length
+    const accuracy = attempts.length > 0 ? correct / attempts.length : 0
+    snapshots.push({ timestamp: endDate, accuracy })
+  }
+
+  return snapshots
+}
+
+/**
+ * Teacher: Get class completion rate trend (weekly)
+ */
+export async function getClassCompletionTrend(
+  classId: string,
+  weeks: number = 4
+): Promise<{ timestamp: Date; completionRate: number }[]> {
+  const snapshots: { timestamp: Date; completionRate: number }[] = []
+  const now = new Date()
+
+  const studentIds = await prisma.classMembership.findMany({
+    where: { classId, roleInClass: 'STUDENT' },
+    select: { userId: true },
+  })
+  const studentIdSet = new Set(studentIds.map((m) => m.userId))
+
+  for (let i = weeks - 1; i >= 0; i--) {
+    const endDate = new Date(now)
+    endDate.setDate(endDate.getDate() - i * 7)
+    const startDate = new Date(endDate)
+    startDate.setDate(startDate.getDate() - 7)
+
+    const assignments = await prisma.assignment.findMany({
+      where: {
+        classId,
+        status: 'PUBLISHED',
+        createdAt: { lte: endDate },
+      },
+      include: {
+        questions: {
+          include: {
+            attempts: {
+              where: {
+                submittedAt: { gte: startDate, lte: endDate },
+              },
+              select: { userId: true, isCorrect: true },
+            },
+          },
+        },
+      },
+    })
+
+    let totalPossible = 0
+    let totalCompleted = 0
+    for (const assignment of assignments) {
+      for (const studentId of Array.from(studentIdSet)) {
+        totalPossible++
+        const allDone = assignment.questions.every((q) => {
+          const studentAttempts = q.attempts.filter((a) => a.userId === studentId)
+          return studentAttempts.length > 0 && studentAttempts.some((a) => a.isCorrect)
+        })
+        if (allDone) totalCompleted++
+      }
+    }
+
+    const completionRate = totalPossible > 0 ? totalCompleted / totalPossible : 0
+    snapshots.push({ timestamp: endDate, completionRate })
+  }
+
+  return snapshots
+}
+
+/**
+ * Teacher: Get class practice frequency (questions per day, last 7 days)
+ */
+export async function getClassPracticeFrequency(classId: string): Promise<number[]> {
+  const values: number[] = []
+  const now = new Date()
+
+  for (let i = 6; i >= 0; i--) {
+    const endDate = new Date(now)
+    endDate.setDate(endDate.getDate() - i)
+    endDate.setHours(23, 59, 59, 999)
+    const startDate = new Date(endDate)
+    startDate.setHours(0, 0, 0, 0)
+
+    const count = await prisma.attempt.count({
+      where: {
+        assignment: { classId },
+        submittedAt: { gte: startDate, lte: endDate },
+      },
+    })
+
+    values.push(count)
+  }
+
+  return values
+}
+
 

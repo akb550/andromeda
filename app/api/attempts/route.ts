@@ -3,6 +3,10 @@ import { getSession } from '@/lib/session'
 import { prisma } from '@/lib/db'
 import { diagnoseMistake } from '@/lib/error-diagnosis'
 import { updateSpacedRepetitionItem, initializeSpacedRepetitionForAssignment } from '@/lib/spaced-repetition'
+import {
+  gradeShortAnswerWithAI,
+  isMathSubject,
+} from '@/lib/ai/short-answer-grader'
 
 function checkAnswer(response: string, answerKey: string): boolean {
   try {
@@ -66,6 +70,7 @@ export async function POST(request: NextRequest) {
           select: {
             id: true,
             name: true,
+            subject: true,
           },
         },
       },
@@ -78,7 +83,50 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const isCorrect = checkAnswer(response, question.answerKey)
+    let parsedKey: { type?: string }
+    try {
+      parsedKey = JSON.parse(question.answerKey)
+    } catch {
+      parsedKey = {}
+    }
+    const isShortAnswerType =
+      question.type === 'SHORT' ||
+      parsedKey.type === 'expression' ||
+      (parsedKey.type !== 'numeric' &&
+        parsedKey.type !== 'ordered-pair' &&
+        parsedKey.type !== 'multiple-choice')
+
+    let isCorrect: boolean
+    if (isShortAnswerType) {
+      // Short answer: ALWAYS use AI as the single source of truth. Never show correct/incorrect
+      // without AI reaching a conclusion. Answer key is context for AI but we never short-circuit.
+      const aiResult = await gradeShortAnswerWithAI(
+        question.prompt,
+        response.trim(),
+        parsedKey,
+        question.skill?.subject
+      )
+      isCorrect = aiResult.isCorrect
+      if (isCorrect) {
+        const answerKeyMatches = checkAnswer(response, question.answerKey)
+        const isMath = isMathSubject(question.skill?.subject)
+        // For MATH only: if AI says correct but answer key differed, auto-update it
+        if (isMath && !answerKeyMatches) {
+          const updatedKey = {
+            ...parsedKey,
+            type: parsedKey.type || 'expression',
+            value: response.trim(),
+          }
+          await prisma.question.update({
+            where: { id: questionId },
+            data: { answerKey: JSON.stringify(updatedKey) },
+          })
+        }
+      }
+    } else {
+      // Numeric, MCQ, ordered-pair: use deterministic check
+      isCorrect = checkAnswer(response, question.answerKey)
+    }
 
     // Get previous attempts for this question by this user
     const previousAttempts = await prisma.attempt.findMany({

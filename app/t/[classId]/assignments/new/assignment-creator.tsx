@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Switch } from '@/components/ui/switch'
 
 interface Skill {
   id: string
@@ -33,6 +34,7 @@ export function AssignmentCreator({
   const [previewQuestions, setPreviewQuestions] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [useAI, setUseAI] = useState(true)
 
   const handleAddSkill = () => {
     if (skills.length === 0) return
@@ -67,12 +69,14 @@ export function AssignmentCreator({
     setError('')
 
     try {
-      const res = await fetch('/api/assignments/generate-preview', {
+      const endpoint = useAI ? '/api/ai/generate-questions' : '/api/assignments/generate-preview'
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           skillSelections,
           classId,
+          useAI: useAI,
         }),
       })
 
@@ -175,6 +179,19 @@ export function AssignmentCreator({
             <CardDescription>
               Select skills and specify how many questions to generate for each
             </CardDescription>
+            <div className="flex items-center justify-between rounded-lg border p-4 mt-4">
+              <div>
+                <Label htmlFor="ai-mode" className="text-base font-medium">AI Generated</Label>
+                <p className="text-sm text-muted-foreground">
+                  Use AI for varied, pedagogically sound questions. Turn off for template-based generation.
+                </p>
+              </div>
+              <Switch
+                id="ai-mode"
+                checked={useAI}
+                onCheckedChange={setUseAI}
+              />
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             {skillSelections.map((selection, index) => {
@@ -244,7 +261,7 @@ export function AssignmentCreator({
 
             {skillSelections.length > 0 && (
               <Button onClick={handleGeneratePreview} disabled={loading} className="w-full">
-                {loading ? 'Generating Preview...' : 'Generate Preview'}
+                {loading ? (useAI ? 'Generating with AI...' : 'Generating Preview...') : (useAI ? 'Generate with AI' : 'Generate Preview')}
               </Button>
             )}
           </CardContent>
@@ -253,7 +270,17 @@ export function AssignmentCreator({
         {previewQuestions.length > 0 && (
           <Card>
             <CardHeader>
-              <CardTitle>Preview ({previewQuestions.length} questions)</CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle>Preview ({previewQuestions.length} questions)</CardTitle>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleGeneratePreview}
+                  disabled={loading}
+                >
+                  {loading ? 'Regenerating...' : 'Regenerate'}
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
               <div className="space-y-4 max-h-96 overflow-y-auto">

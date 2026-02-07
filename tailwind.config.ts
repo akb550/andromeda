@@ -18,6 +18,13 @@ const config = {
       },
     },
     extend: {
+      spacing: {
+        'dashboard-gap': 'var(--dashboard-gap)',
+        'dashboard-padding': 'var(--dashboard-padding)',
+        'dashboard-margin': 'var(--dashboard-margin)',
+        'section-gap': 'var(--section-gap)',
+        'card-gap': 'var(--card-gap)',
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
